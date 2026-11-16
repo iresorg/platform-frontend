@@ -7,10 +7,13 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ColorBadge } from "@/components/ui/color-badge";
 import { useMockVisible } from "@/hooks/use-mock-visible";
 import { useNow } from "@/hooks/use-now";
+import { useVulnerabilityPostureQuery } from "@/lib/dashboard/queries";
 import { useMockFindingsQuery, toPortalFinding } from "@/lib/mocks/findings";
 
 export default function PortalVulnerabilitiesPage() {
   const mockVisible = useMockVisible();
+  const { data: posture, isLoading: postureLoading, isError: postureError } = useVulnerabilityPostureQuery();
+  const postureTotal = posture ? posture.total ?? posture.Critical + posture.High + posture.Medium + posture.Low : undefined;
   const { data: findings, isLoading } = useMockFindingsQuery();
   const now = useNow(60_000);
   const items = (findings ?? []).map(toPortalFinding);
@@ -21,14 +24,28 @@ export default function PortalVulnerabilitiesPage() {
       <div>
         <h1 className="text-2xl">Vulnerabilities</h1>
         <p className="text-sm text-muted-foreground">
-          {!mockVisible
-            ? "Not connected yet"
+          {postureTotal !== undefined
+            ? `${postureTotal} known vulnerabilit${postureTotal === 1 ? "y" : "ies"} across your devices`
+            : !mockVisible
+            ? "Your devices' known vulnerabilities"
             : isLoading
               ? "Loading..."
               : `${items.length} issue${items.length === 1 ? "" : "s"} to fix, ${dueThisWeek} due this week`}
         </p>
       </div>
 
+      {/* Live: counts by severity for this organization's devices. */}
+      <section aria-label="Vulnerabilities by severity" className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border shadow-sm sm:grid-cols-4">
+        {(["Critical", "High", "Medium", "Low"] as const).map((level) => (
+          <div key={level} className="bg-card px-5 py-4">
+            <p className="text-2xl font-bold tabular-nums">{postureLoading ? "…" : postureError ? "—" : posture?.[level] ?? 0}</p>
+            <p className="text-xs text-muted-foreground">{level}</p>
+          </div>
+        ))}
+      </section>
+      {postureError && <p className="text-sm text-muted-foreground">Couldn&rsquo;t load the counts right now.</p>}
+
+      <h2 className="mt-2 text-sm font-bold tracking-wide text-muted-foreground uppercase">What to fix</h2>
       <MockGate>
       <MockDataBanner endpoint="GET /portal/vulnerabilities" />
 

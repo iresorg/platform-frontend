@@ -6,7 +6,7 @@ import { ChartsRow } from "@/components/queue/charts-row";
 import { MockDataBanner } from "@/components/shared/mock-data-banner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCan } from "@/hooks/use-can";
-import { useMockAiDraftsQuery } from "@/lib/mocks/ai";
+import { useMockAiRollupQuery } from "@/lib/mocks/ai";
 import { useMetricsOverviewQuery } from "@/lib/metrics/queries";
 
 // A1 · SOC overview. Every number comes from /metrics/overview — never
@@ -16,9 +16,17 @@ export default function OverviewPage() {
   const router = useRouter();
   const can = useCan();
   const { data: metrics, isLoading } = useMetricsOverviewQuery();
-  const { data: pendingDrafts } = useMockAiDraftsQuery("pending_review");
+  const { data: aiPending } = useMockAiRollupQuery();
 
-  const tiles = [
+  const tiles: {
+    key: string;
+    label: string;
+    value: number | string | undefined;
+    icon: React.ElementType;
+    tint: string;
+    href: string | null;
+    note?: string;
+  }[] = [
     { key: "unassigned", label: "Unassigned (no analyst)", value: metrics?.unassigned, icon: UserX, tint: "bg-tone-blue-bg text-tone-blue-fg", href: "/cases?tile=unassigned" },
     { key: "nearsla", label: "Near SLA breach", value: metrics?.near_sla_breach, icon: Clock, tint: "bg-tone-amber-bg text-tone-amber-fg", href: "/cases?tile=nearsla" },
     { key: "critical", label: "Critical", value: metrics?.critical, icon: AlertTriangle, tint: "bg-tone-red-bg text-tone-red-fg", href: "/cases?severity=CRITICAL" },
@@ -26,7 +34,17 @@ export default function OverviewPage() {
     { key: "endpoints", label: "Endpoints active", value: metrics?.endpoints ? `${metrics.endpoints.active}/${metrics.endpoints.total}` : undefined, icon: HardDrive, tint: "bg-tone-green-bg text-tone-green-fg", href: "/fleet" },
   ];
   if (can("ai.review")) {
-    tiles.push({ key: "ai", label: "AI drafts pending", value: pendingDrafts?.length, icon: Sparkles, tint: "bg-tone-blue-bg text-tone-blue-fg", href: "/ai-review" });
+    tiles.push({
+      key: "ai",
+      label: "iRES AI pending",
+      value: aiPending?.total,
+      icon: Sparkles,
+      tint: "bg-tone-blue-bg text-tone-blue-fg",
+      href: "/ai-review",
+      note: aiPending
+        ? `${aiPending.analyses_done} analyses · ${aiPending.scans_ready} scans · ${aiPending.drafts_pending} drafts`
+        : undefined,
+    });
   }
 
   return (
@@ -42,7 +60,7 @@ export default function OverviewPage() {
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
-          {tiles.map(({ key, label, value, icon: Icon, tint, href }) => {
+          {tiles.map(({ key, label, value, icon: Icon, tint, href, note }) => {
             const body = (
               <>
                 <div className={`flex size-11 shrink-0 items-center justify-center rounded-full ${tint}`}>
@@ -51,6 +69,7 @@ export default function OverviewPage() {
                 <div>
                   <p className="text-2xl leading-none font-bold tabular-nums">{value ?? "—"}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{label}</p>
+                  {note && <p className="mt-0.5 text-[11px] text-muted-foreground/80">{note}</p>}
                 </div>
               </>
             );
@@ -72,7 +91,7 @@ export default function OverviewPage() {
         </div>
       )}
 
-      {can("ai.review") && <MockDataBanner endpoint="metrics.overview.pending_ai_drafts" />}
+      {can("ai.review") && <MockDataBanner endpoint="metrics.overview iRES AI pending (analyses, scans, drafts)" />}
 
       <ChartsRow />
     </div>

@@ -96,10 +96,18 @@ export function useMockFindingQuery(id: string) {
   });
 }
 
+// The rescan names the asset and the CVE, so only that finding on that
+// asset is rechecked.
+export interface RescanRequest {
+  id: string;
+  asset: string;
+  cve: string | null;
+}
+
 export function useMockRescanMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => {
+    mutationFn: ({ id }: RescanRequest) => {
       findings = findings.map((f) => (f.id === id ? { ...f, status: "rescan_pending" as const, status_label: "Rechecking" } : f));
       return mockDelay(findings.find((f) => f.id === id)!);
     },

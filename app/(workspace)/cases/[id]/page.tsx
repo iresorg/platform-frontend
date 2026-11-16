@@ -100,7 +100,7 @@ export default function CaseWorkspacePage({ params }: { params: Promise<{ id: st
         <div className="flex min-w-0 flex-col gap-4">
           <ActionsCard incident={incident} />
           {done && <VerdictCard incident={incident} />}
-          <AiPanel caseId={incident.id} />
+          <AiPanel incident={incident} />
           <section className="rounded-xl border border-border bg-card p-5 shadow-sm">
             <h2 className="mb-4 font-heading font-bold">Timeline</h2>
             <CaseTimeline notes={incident.notes} />

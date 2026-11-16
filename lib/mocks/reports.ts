@@ -11,11 +11,26 @@ import { mockDelay } from "@/lib/mocks/helpers";
 export interface MockReport {
   id: string;
   tenant_name: string;
-  type: "monthly" | "executive";
+  // ires_ai: created from a published iRES AI draft; period holds its title.
+  type: "monthly" | "executive" | "ires_ai";
   period: string;
-  status: "generating" | "ready" | "failed";
+  // requested: asked for from the portal, not generated yet.
+  status: "requested" | "generating" | "ready" | "failed";
   generated_at: string | null;
   generated_by: string;
+  body?: string;
+}
+
+export const REPORT_TYPE_LABEL: Record<MockReport["type"], string> = {
+  monthly: "Monthly",
+  executive: "Executive",
+  ires_ai: "iRES AI",
+};
+
+export function addMockReport(input: Pick<MockReport, "tenant_name" | "type" | "period" | "generated_by" | "body">): MockReport {
+  const report: MockReport = { ...input, id: `r${reports.length + 1}-${Date.now().toString(36)}`, status: "ready", generated_at: new Date().toISOString() };
+  reports = [report, ...reports];
+  return report;
 }
 
 let reports: MockReport[] = [
@@ -49,8 +64,21 @@ export function useMockGenerateReportMutation() {
   });
 }
 
+// From the portal: the request shows on the staff Reports page.
+export function useMockRequestReportMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ type, period, requestedBy }: { type: "monthly" | "executive"; period: string; requestedBy: string }) => {
+      const report: MockReport = { id: `r${reports.length + 1}-${Date.now().toString(36)}`, tenant_name: "Meridian VI", type, period, status: "requested", generated_at: null, generated_by: requestedBy };
+      reports = [report, ...reports];
+      return mockDelay(report);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["mock", "reports"] }),
+  });
+}
+
 export async function mockDownloadReport(report: MockReport): Promise<Blob> {
-  const text = `iRES ${report.type} report\nOrganization: ${report.tenant_name}\nPeriod: ${report.period}\nGenerated: ${report.generated_at}\n\n(Demo file — the backend has no /reports endpoint yet.)`;
+  const text = `iRES ${REPORT_TYPE_LABEL[report.type]} report\nOrganization: ${report.tenant_name}\nPeriod: ${report.period}\nGenerated: ${report.generated_at}\n\n${report.body ? `${report.body}\n\n` : ""}(Demo file — the backend has no /reports endpoint yet.)`;
   await mockDelay(null, 300);
   return new Blob([text], { type: "text/plain" });
 }

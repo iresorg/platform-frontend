@@ -13,6 +13,7 @@ import {
   Menu,
   MonitorCheck,
   ShieldCheck,
+  Sparkles,
   Users,
   X,
 } from "lucide-react";
@@ -36,6 +37,7 @@ const NAV_LINKS = [
   { href: "/portal/devices/add", label: "Add devices", icon: MonitorCheck, permission: "portal.devices.enrol", match: (p: string) => p === "/portal/devices/add" },
   { href: "/portal/vulnerabilities", label: "Vulnerabilities", icon: ShieldCheck, match: (p: string) => p.startsWith("/portal/vulnerabilities") },
   { href: "/portal/compliance", label: "Compliance", icon: FileBarChart, permission: "portal.compliance.read", match: (p: string) => p.startsWith("/portal/compliance") },
+  { href: "/portal/ires-ai", label: "iRES AI", icon: Sparkles, match: (p: string) => p.startsWith("/portal/ires-ai") },
   { href: "/portal/action-plan", label: "Action plan", icon: ListChecks, match: (p: string) => p.startsWith("/portal/action-plan") },
   { href: "/portal/reports", label: "Reports", icon: BarChart3, permission: "portal.report.read", match: (p: string) => p.startsWith("/portal/reports") },
   { href: "/portal/users", label: "Users", icon: Users, permission: "portal.user.manage", match: (p: string) => p.startsWith("/portal/users") },

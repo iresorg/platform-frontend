@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { ColorBadge } from "@/components/ui/color-badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
+  REPORT_TYPE_LABEL,
   mockDownloadReport,
   useMockGenerateReportMutation,
   useMockReportsQuery,
@@ -82,12 +83,14 @@ export default function ReportsPage() {
                 <div className="flex items-center gap-3">
                   <FileBarChart className="size-4 text-muted-foreground" aria-hidden="true" />
                   <div>
-                    <p className="text-sm font-medium capitalize">{r.tenant_name} — {r.type} — {r.period}</p>
-                    <p className="text-xs text-muted-foreground">by {r.generated_by}</p>
+                    <p className="text-sm font-medium">{r.tenant_name} — {REPORT_TYPE_LABEL[r.type]} — {r.period}</p>
+                    <p className="text-xs text-muted-foreground">{r.status === "requested" ? "Requested by" : "by"} {r.generated_by}</p>
                   </div>
                 </div>
                 {r.status === "ready" ? (
                   <FileDownload filename={`${r.tenant_name}-${r.period.replace(/\s+/g, "-")}.txt`} fetchBlob={() => mockDownloadReport(r)} />
+                ) : r.status === "requested" ? (
+                  <ColorBadge tone="blue" variant="outline">Requested by client</ColorBadge>
                 ) : (
                   <ColorBadge tone="amber"><Loader2 className="mr-1 size-3 animate-spin" aria-hidden="true" /> Generating</ColorBadge>
                 )}

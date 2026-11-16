@@ -92,11 +92,13 @@ export function InviteStaffDialog() {
           {result?.invite_url ? (
             <>
               <DialogHeader>
-                <DialogTitle>Invitation sent</DialogTitle>
+                <DialogTitle>Invitation created</DialogTitle>
+                {/* The backend is meant to email this link too, but delivery
+                    hasn't been confirmed, so don't promise it. */}
                 <DialogDescription>
-                  {result.email} has been emailed a link
-                  {result.expires_at ? ` that expires ${new Date(result.expires_at).toLocaleString()}` : ""}. You can
-                  also share it directly.
+                  Send this link to {result.email}
+                  {result.expires_at ? `. It expires ${new Date(result.expires_at).toLocaleString()}` : ""}. If email
+                  delivery is set up, they&rsquo;ll also receive it by email.
                 </DialogDescription>
               </DialogHeader>
               <SecretOnce label="invite link" value={result.invite_url} />
@@ -111,8 +113,8 @@ export function InviteStaffDialog() {
               <DialogHeader>
                 <DialogTitle>Invite a staff member</DialogTitle>
                 <DialogDescription>
-                  Leave the password blank to email them a 72-hour invite link, or set one to activate the account
-                  now.
+                  Leave the password blank to create a 72-hour invite link to send them, or set one to activate the
+                  account now.
                 </DialogDescription>
               </DialogHeader>
               <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>

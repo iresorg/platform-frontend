@@ -1,10 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Eye, Radar, XCircle } from "lucide-react";
+import { CheckCircle2, Eye, PlayCircle, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { EscalateDialog } from "@/components/alerts/escalate-dialog";
-import { useAuth } from "@/components/auth/auth-provider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,17 +15,10 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useCan, useCanAct } from "@/hooks/use-can";
+import { useCanAct } from "@/hooks/use-can";
 import { useTriageAlertMutation } from "@/lib/alerts/queries";
 import { ruleLevelToIncidentSeverity } from "@/lib/alerts/severity";
 import type { AlertDetail } from "@/lib/alerts/types";
-import { useMockAiSummaryQuery, useMockScanTargetMutation } from "@/lib/mocks/ai";
-
-// Until the backend exposes each alert's risk threshold, Wazuh level 10
-// and above (high and critical) counts as over it.
-export function alertCrossesThreshold(alert: Pick<AlertDetail, "rule_level">): boolean {
-  return alert.rule_level >= 10;
-}
 
 interface TriageAction {
   status: string;
@@ -38,9 +30,9 @@ interface TriageAction {
   icon: React.ElementType;
 }
 
-// One entry per status the backend reports for alerts, except IN_PROGRESS,
-// which Start scan sets. Resolve/dismiss close an alert out, so they
-// require a note; the others don't.
+// One entry per status the backend reports for alerts. Resolve/dismiss
+// close an alert out, so they require a note; the others don't. Start
+// investigating becomes Start scan once the backend has a scan route.
 const TRIAGE_ACTIONS: TriageAction[] = [
   {
     status: "ACKNOWLEDGED",
@@ -50,6 +42,15 @@ const TRIAGE_ACTIONS: TriageAction[] = [
     done: "Alert acknowledged.",
     notesRequired: false,
     icon: Eye,
+  },
+  {
+    status: "IN_PROGRESS",
+    label: "Start investigating",
+    title: "Start investigating",
+    description: "Marks the alert as actively being worked.",
+    done: "Alert marked in progress.",
+    notesRequired: false,
+    icon: PlayCircle,
   },
   {
     status: "RESOLVED",
@@ -145,44 +146,7 @@ function stringField(obj: Record<string, unknown> | null, key: string): string |
   return typeof value === "string" && value ? value : undefined;
 }
 
-// Starts an iRES AI scan of the alert's asset, shown whatever the threshold.
-// It also marks the alert in progress, as Start investigating did.
-function StartScanButton({ alert }: { alert: AlertDetail }) {
-  const { user } = useAuth();
-  const canAct = useCanAct();
-  const target = { kind: "alert" as const, id: alert.id };
-  const { data: summary } = useMockAiSummaryQuery(target, alertCrossesThreshold(alert));
-  const scan = useMockScanTargetMutation();
-  const triage = useTriageAlertMutation();
-  const busy = summary?.status === "running" || summary?.status === "queued";
-
-  async function start() {
-    if (!user || !alert.agent_name) return;
-    try {
-      await scan.mutateAsync({ target, asset: alert.agent_name, label: alert.rule_description, createdBy: user.email });
-      toast.success(`Scan of ${alert.agent_name} started. Results appear in the Triage card.`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't start the scan.");
-      return;
-    }
-    if (canAct("alerts.update") && alert.status.toUpperCase() !== "IN_PROGRESS") {
-      triage.mutate(
-        { id: alert.id, payload: { status: "IN_PROGRESS", notes: "iRES AI scan started." } },
-        { onError: (err) => toast.error(err instanceof Error ? err.message : "Scan started, but the alert couldn't be marked in progress.") }
-      );
-    }
-  }
-
-  return (
-    <Button onClick={() => void start()} disabled={busy || scan.isPending || !alert.agent_name}>
-      <Radar aria-hidden="true" />
-      {busy ? "Scanning..." : "Start scan"}
-    </Button>
-  );
-}
-
 export function AlertActions({ alert }: { alert: AlertDetail }) {
-  const can = useCan();
   const [active, setActive] = useState<TriageAction | null>(null);
   const current = alert.status.toUpperCase();
   const canAct = useCanAct();
@@ -200,7 +164,6 @@ export function AlertActions({ alert }: { alert: AlertDetail }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Alert actions">
-        {can("ai.view") && <StartScanButton alert={alert} />}
         {canAct("alerts.update") && TRIAGE_ACTIONS.filter((a) => a.status !== current).map((a) => {
           const Icon = a.icon;
           return (

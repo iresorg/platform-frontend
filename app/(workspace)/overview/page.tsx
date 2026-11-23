@@ -3,10 +3,9 @@
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Clock, HardDrive, HelpCircle, Sparkles, UserX } from "lucide-react";
 import { ChartsRow } from "@/components/queue/charts-row";
-import { MockDataBanner } from "@/components/shared/mock-data-banner";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAuth } from "@/components/auth/auth-provider";
 import { useCan } from "@/hooks/use-can";
-import { useMockAiRollupQuery } from "@/lib/mocks/ai";
 import { useMetricsOverviewQuery } from "@/lib/metrics/queries";
 
 // A1 · SOC overview. Every number comes from /metrics/overview — never
@@ -16,7 +15,11 @@ export default function OverviewPage() {
   const router = useRouter();
   const can = useCan();
   const { data: metrics, isLoading } = useMetricsOverviewQuery();
-  const { data: aiPending } = useMockAiRollupQuery();
+  const { user } = useAuth();
+  // ai_pending is per client, so it needs the active tenant; the backend
+  // returns null when it can't pick a single authorised one.
+  const { data: tenantMetrics } = useMetricsOverviewQuery(user?.customer_id);
+  const aiPending = tenantMetrics?.ai_pending;
 
   const tiles: {
     key: string;
@@ -33,17 +36,15 @@ export default function OverviewPage() {
     { key: "unmapped", label: "Unmapped (tenant unclear)", value: metrics?.no_customer, icon: HelpCircle, tint: "bg-tone-gray-bg text-tone-gray-fg", href: null },
     { key: "endpoints", label: "Endpoints active", value: metrics?.endpoints ? `${metrics.endpoints.active}/${metrics.endpoints.total}` : undefined, icon: HardDrive, tint: "bg-tone-green-bg text-tone-green-fg", href: "/fleet" },
   ];
-  if (can("ai.review")) {
+  if (can("ai.view")) {
     tiles.push({
       key: "ai",
       label: "iRES AI pending",
-      value: aiPending?.total,
+      value: aiPending ?? undefined,
       icon: Sparkles,
       tint: "bg-tone-blue-bg text-tone-blue-fg",
       href: "/ai-review",
-      note: aiPending
-        ? `${aiPending.analyses_done} analyses · ${aiPending.scans_ready} scans · ${aiPending.drafts_pending} drafts`
-        : undefined,
+      note: user?.tenant_name ? `Drafts waiting for review · ${user.tenant_name}` : "Pick a client to see this",
     });
   }
 
@@ -91,7 +92,6 @@ export default function OverviewPage() {
         </div>
       )}
 
-      {can("ai.review") && <MockDataBanner endpoint="metrics.overview iRES AI pending (analyses, scans, drafts)" />}
 
       <ChartsRow />
     </div>

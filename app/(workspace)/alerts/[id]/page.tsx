@@ -4,7 +4,7 @@ import { use } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { AiAnalysisPanel } from "@/components/ai/ai-analysis-panel";
-import { AlertActions, alertCrossesThreshold } from "@/components/alerts/alert-actions";
+import { AlertActions } from "@/components/alerts/alert-actions";
 import { AlertStatusBadge } from "@/components/alerts/alert-status-badge";
 import { Chips } from "@/components/alerts/chips";
 import { CopyableBlock } from "@/components/alerts/copyable-block";
@@ -209,13 +209,7 @@ export default function LiveAlertDetailPage({
                 </div>
                 <div className="mt-4 border-t border-border pt-4">
                   <p className="mb-3 text-xs font-bold tracking-wide text-muted-foreground uppercase">iRES AI</p>
-                  <AiAnalysisPanel
-                    target={{ kind: "alert", id: alert.id }}
-                    thresholdCrossed={alertCrossesThreshold(alert)}
-                    asset={alert.agent_name || undefined}
-                    label={alert.rule_description}
-                    allowScan={false}
-                  />
+                  <AiAnalysisPanel subjectType="alert" subjectId={alert.id} analysis={alert.ai_analysis} />
                 </div>
               </Card>
             </div>

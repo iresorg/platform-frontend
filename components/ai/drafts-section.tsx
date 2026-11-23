@@ -2,203 +2,218 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, FileText } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
-import { useAuth } from "@/components/auth/auth-provider";
 import { RelativeTime } from "@/components/shared/relative-time";
-import { TenantPreview, TenantVisibleMark } from "@/components/shared/tenant-visible-mark";
+import { TenantVisibleMark } from "@/components/shared/tenant-visible-mark";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import type { AiDraft, AiDraftStatus } from "@/lib/ai/types";
+import { useCanAct } from "@/hooks/use-can";
+import { ApiError } from "@/lib/api-error";
 import {
-  hasPlaceholderDefect,
-  useMockCreateReportFromDraftMutation,
-  useMockDraftActionMutation,
-  useMockDraftsQuery,
-} from "@/lib/mocks/ai";
+  aiKeys,
+  useApproveDraftMutation,
+  useDenyDraftMutation,
+  useDraftQuery,
+  useDraftsQuery,
+  useEditDraftMutation,
+} from "@/lib/ai/queries";
+import { AI_TEXT_MAX, type AnalysisDraftDetail } from "@/lib/ai/types";
 import { cn } from "cn";
 
-const FILTERS: { id: AiDraftStatus; label: string }[] = [
-  { id: "pending_review", label: "Pending" },
-  { id: "approved", label: "Published" },
-  { id: "denied", label: "Denied" },
-];
+const subjectHref = (d: { subject_type: string; subject_id: string }) =>
+  d.subject_type === "case" ? `/cases/${d.subject_id}` : `/alerts/${d.subject_id}`;
 
-function sourceLink(d: AiDraft) {
-  return d.target.kind === "case" ? `/cases/${d.target.id}` : `/alerts/${d.target.id}`;
-}
-
-function PendingDraft({ draft }: { draft: AiDraft }) {
-  const { user } = useAuth();
-  const action = useMockDraftActionMutation();
-  const [editing, setEditing] = useState(false);
-  const [title, setTitle] = useState(draft.title);
-  const [body, setBody] = useState(draft.body);
-  const [denying, setDenying] = useState(false);
-  const [reason, setReason] = useState("");
-  const defect = hasPlaceholderDefect(body);
-  const dirty = title !== draft.title || body !== draft.body;
-
-  async function run(change: Parameters<typeof action.mutateAsync>[0], done: string) {
-    try {
-      await action.mutateAsync(change);
-      toast.success(done);
-      setEditing(false);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Couldn't update the draft.");
-    }
-  }
-
+function CharCount({ text }: { text: string }) {
   return (
-    <div className="flex flex-col gap-4">
-      {defect && (
-        <p className="flex items-start gap-1.5 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          A redaction placeholder such as [HOST_1] is still in the text. Edit it out, or deny the draft and report it to Backend.
-        </p>
-      )}
-      {editing ? (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="draft-title">Title</Label>
-              <Input id="draft-title" value={title} onChange={(e) => setTitle(e.target.value)} />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="draft-body">Text</Label>
-              <Textarea id="draft-body" rows={9} value={body} onChange={(e) => setBody(e.target.value)} />
-            </div>
-          </div>
-          <TenantPreview title={title} body={body} />
-        </div>
-      ) : (
-        <TenantPreview title={title} body={body} />
-      )}
-
-      <TenantVisibleMark label="Approving publishes this to the tenant's iRES AI page">
-        <p className="text-xs text-muted-foreground">Edit and Deny keep it internal. Nothing reaches the tenant on its own.</p>
-      </TenantVisibleMark>
-
-      {denying ? (
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="deny-reason">Why deny it?</Label>
-          <Textarea id="deny-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Shown to the analyst, not the tenant." />
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant="destructive"
-              disabled={!reason.trim() || action.isPending}
-              onClick={() => user && void run({ id: draft.id, action: "deny", reviewer: user.email, reason: reason.trim() }, "Draft denied.")}
-            >
-              Deny draft
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setDenying(false)}>Back</Button>
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            disabled={defect || action.isPending || !title.trim() || !body.trim()}
-            onClick={() => user && void run({ id: draft.id, action: "approve", reviewer: user.email, title: title.trim(), body: body.trim() }, "Approved and published to the tenant.")}
-          >
-            {action.isPending ? "Saving..." : "Approve"}
-          </Button>
-          {editing ? (
-            <>
-              <Button variant="outline" disabled={!dirty || action.isPending} onClick={() => void run({ id: draft.id, action: "edit", title: title.trim(), body: body.trim() }, "Draft saved.")}>
-                Save edits
-              </Button>
-              <Button variant="ghost" onClick={() => { setTitle(draft.title); setBody(draft.body); setEditing(false); }}>Discard</Button>
-            </>
-          ) : (
-            <Button variant="outline" onClick={() => setEditing(true)}>Edit</Button>
-          )}
-          <Button variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setDenying(true)}>Deny</Button>
-        </div>
-      )}
-    </div>
+    <span className={cn("text-xs tabular-nums", text.length > AI_TEXT_MAX ? "text-destructive" : "text-muted-foreground")}>
+      {text.length.toLocaleString()} / {AI_TEXT_MAX.toLocaleString()}
+    </span>
   );
 }
 
-function PublishedDraft({ draft }: { draft: AiDraft }) {
-  const { user } = useAuth();
-  const createReport = useMockCreateReportFromDraftMutation();
+// One pending draft. Text the reviewer typed stays put through a conflict,
+// so they can reconcile it against the latest saved version.
+function DraftReview({ draft, onDecided }: { draft: AnalysisDraftDetail; onDecided: () => void }) {
+  const canAct = useCanAct();
+  const queryClient = useQueryClient();
+  const canEdit = canAct("ai.review");
+  const canPublish = canAct("ai.publish");
+  const isCase = draft.subject_type === "case";
+  const [summary, setSummary] = useState(draft.summary);
+  const [guidance, setGuidance] = useState(draft.current_guidance || draft.summary);
+  const [conflict, setConflict] = useState(false);
+  const edit = useEditDraftMutation();
+  const approve = useApproveDraftMutation();
+  const deny = useDenyDraftMutation();
+  const busy = edit.isPending || approve.isPending || deny.isPending;
+  const summaryDirty = summary !== draft.summary;
+  const tooLong = summary.length > AI_TEXT_MAX || (isCase && guidance.length > AI_TEXT_MAX);
 
-  async function makeReport() {
-    if (!user) return;
+  function handle(err: unknown, fallback: string) {
+    if (err instanceof ApiError && err.status === 409) {
+      // Reload the draft for its latest text and revisions; their text stays.
+      void queryClient.invalidateQueries({ queryKey: aiKeys.all });
+      setConflict(true);
+      toast.error("This draft or the client's guidance changed since you opened it. Check the latest version, then try again.");
+      return;
+    }
+    toast.error(err instanceof Error ? err.message : fallback);
+  }
+
+  async function save() {
     try {
-      await createReport.mutateAsync({ id: draft.id, createdBy: user.email });
-      toast.success("Report created. It's on the Reports page.");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Couldn't create the report.");
+      const updated = await edit.mutateAsync({ id: draft.id, revision: draft.revision, summary });
+      setSummary(updated.summary);
+      setConflict(false);
+      toast.success("Summary saved.");
+    } catch (err) {
+      handle(err, "Couldn't save the summary.");
     }
   }
 
+  async function approveDraft() {
+    try {
+      await approve.mutateAsync({
+        id: draft.id,
+        payload: isCase
+          ? { revision: draft.revision, guidance_revision: draft.guidance_revision ?? 0, customer_guidance: guidance }
+          : { revision: draft.revision },
+      });
+      toast.success(isCase ? "Approved. The client's portal case now shows this guidance." : "Approved.");
+      onDecided();
+    } catch (err) {
+      handle(err, "Couldn't approve the draft.");
+    }
+  }
+
+  async function denyDraft() {
+    try {
+      await deny.mutateAsync({ id: draft.id, revision: draft.revision });
+      toast.success("Draft denied.");
+      onDecided();
+    } catch (err) {
+      handle(err, "Couldn't deny the draft.");
+    }
+  }
+
+  const original = draft.original_draft?.summary;
+
   return (
     <div className="flex flex-col gap-4">
-      <TenantVisibleMark label={`Published to the tenant${draft.reviewed_by ? ` by ${draft.reviewed_by}` : ""}`}>
-        <p className="text-sm font-medium">{draft.title}</p>
-        <p className="text-sm whitespace-pre-wrap">{draft.body}</p>
-      </TenantVisibleMark>
-      {draft.report_id ? (
-        <p className="text-sm text-muted-foreground">
-          Report created.{" "}
-          <Link href="/reports" className="font-medium text-primary hover:underline">View in Reports</Link>
+      {conflict && (
+        <p className="flex items-start gap-2 rounded-md bg-tone-amber-bg px-3 py-2 text-sm text-tone-amber-fg">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          Someone else changed this draft. The latest saved summary is shown below; your edits are kept in the box.
         </p>
-      ) : (
-        <Button className="w-fit" variant="outline" disabled={createReport.isPending} onClick={() => void makeReport()}>
-          <FileText aria-hidden="true" />
-          {createReport.isPending ? "Creating..." : "Create report"}
-        </Button>
       )}
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="flex flex-col gap-1.5">
+          <p className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
+            {conflict ? "Latest saved summary" : "What iRES AI wrote"}
+          </p>
+          <p className="rounded-md border border-border bg-muted/40 p-3 text-sm whitespace-pre-wrap">
+            {(conflict ? draft.summary : original ?? draft.summary) || "No text."}
+          </p>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="draft-summary">Internal summary</Label>
+            <CharCount text={summary} />
+          </div>
+          <Textarea
+            id="draft-summary"
+            rows={8}
+            value={summary}
+            readOnly={!canEdit}
+            onChange={(e) => setSummary(e.target.value)}
+          />
+          {canEdit && (
+            <Button size="sm" variant="outline" className="w-fit" disabled={!summaryDirty || busy || summary.length > AI_TEXT_MAX} onClick={() => void save()}>
+              {edit.isPending ? "Saving..." : "Save summary"}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {isCase && (
+        <TenantVisibleMark label="Approving replaces the guidance on the client's portal case">
+          <div className="flex flex-col gap-1.5">
+            <p className="text-xs text-muted-foreground">
+              Current guidance: {draft.current_guidance ? <span className="whitespace-pre-wrap text-foreground">{draft.current_guidance}</span> : "none yet"}
+            </p>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="draft-guidance">New guidance for the client</Label>
+              <CharCount text={guidance} />
+            </div>
+            <Textarea id="draft-guidance" rows={5} value={guidance} readOnly={!canPublish} onChange={(e) => setGuidance(e.target.value)} />
+            <p className="text-xs text-muted-foreground">The client will need to acknowledge it again.</p>
+          </div>
+        </TenantVisibleMark>
+      )}
+
+      {(canPublish || canEdit) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {canPublish && (
+            <Button disabled={busy || summaryDirty || tooLong || (isCase && !guidance.trim())} onClick={() => void approveDraft()}>
+              {approve.isPending ? "Approving..." : "Approve"}
+            </Button>
+          )}
+          {canEdit && (
+            <Button variant="ghost" className="text-destructive hover:text-destructive" disabled={busy} onClick={() => void denyDraft()}>
+              {deny.isPending ? "Denying..." : "Deny"}
+            </Button>
+          )}
+          {summaryDirty && <span className="text-xs text-muted-foreground">Save the summary before approving.</span>}
+        </div>
+      )}
+      {!canPublish && !canEdit && <p className="text-sm text-muted-foreground">You can read drafts, but not review them.</p>}
     </div>
   );
 }
 
 export function DraftsSection({ initialDraftId }: { initialDraftId?: string | null }) {
-  const { data: drafts, isLoading } = useMockDraftsQuery();
-  const linked = drafts?.find((d) => d.id === initialDraftId);
-  const [filter, setFilter] = useState<AiDraftStatus | null>(null);
+  const [page, setPage] = useState(1);
+  const { data, isLoading, isError, error } = useDraftsQuery(page);
   const [selectedId, setSelectedId] = useState<string | null>(initialDraftId ?? null);
-  const activeFilter = filter ?? linked?.status ?? "pending_review";
-  const rows = drafts?.filter((d) => d.status === activeFilter);
-  const selected = rows?.find((d) => d.id === selectedId) ?? rows?.[0] ?? null;
+  const rows = data?.results ?? [];
+  const activeId = selectedId ?? rows[0]?.id ?? null;
+  const { data: detail, isLoading: detailLoading, isError: detailError } = useDraftQuery(activeId);
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="drafts-heading">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="drafts-heading" className="font-heading font-bold">Report drafts</h2>
-        <div role="tablist" aria-label="Draft status" className="inline-flex rounded-lg border border-border bg-muted/50 p-0.5">
-          {FILTERS.map((f) => (
-            <button
-              key={f.id}
-              role="tab"
-              type="button"
-              aria-selected={activeFilter === f.id}
-              onClick={() => { setFilter(f.id); setSelectedId(null); }}
-              className={cn(
-                "cursor-pointer rounded-md px-3 py-1 text-sm font-medium transition-colors",
-                activeFilter === f.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {f.label} <span className="text-xs text-muted-foreground tabular-nums">{drafts?.filter((d) => d.status === f.id).length ?? 0}</span>
-            </button>
-          ))}
-        </div>
+        <h2 id="drafts-heading" className="font-heading font-bold">
+          Drafts waiting for review {data ? <span className="text-sm font-normal text-muted-foreground">({data.count})</span> : null}
+        </h2>
+        {data && (data.next || data.previous) && (
+          <div className="flex items-center gap-1">
+            <Button size="icon-sm" variant="ghost" aria-label="Previous page" disabled={!data.previous} onClick={() => { setPage((p) => p - 1); setSelectedId(null); }}>
+              <ChevronLeft aria-hidden="true" />
+            </Button>
+            <span className="text-xs text-muted-foreground">Page {page}</span>
+            <Button size="icon-sm" variant="ghost" aria-label="Next page" disabled={!data.next} onClick={() => { setPage((p) => p + 1); setSelectedId(null); }}>
+              <ChevronRight aria-hidden="true" />
+            </Button>
+          </div>
+        )}
       </div>
 
       {isLoading ? (
         <Skeleton className="h-40 w-full rounded-xl" />
-      ) : !rows?.length ? (
+      ) : isError ? (
+        <p className="rounded-xl border border-border bg-card px-4 py-8 text-center text-sm text-destructive shadow-sm">
+          {error instanceof ApiError && error.status === 403
+            ? "Your account can't view iRES AI drafts for this client."
+            : `Couldn't load drafts${error instanceof Error ? `: ${error.message}` : "."}`}
+        </p>
+      ) : !rows.length && !selectedId ? (
         <p className="rounded-xl border border-border bg-card px-4 py-10 text-center text-sm text-muted-foreground shadow-sm">
-          {activeFilter === "pending_review"
-            ? "Nothing waiting for approval. Drafts arrive here when an analyst selects Generate report."
-            : activeFilter === "approved"
-              ? "Nothing published yet."
-              : "No denied drafts."}
+          Nothing waiting for review. Drafts arrive here when an analysis finishes.
         </p>
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
@@ -208,44 +223,44 @@ export function DraftsSection({ initialDraftId }: { initialDraftId?: string | nu
                 <button
                   type="button"
                   onClick={() => setSelectedId(d.id)}
-                  aria-current={selected?.id === d.id ? "true" : undefined}
+                  aria-current={activeId === d.id ? "true" : undefined}
                   className={cn(
                     "w-full cursor-pointer rounded-lg border px-3 py-2 text-left text-sm transition-colors",
-                    selected?.id === d.id ? "border-ocean bg-tone-blue-bg/40" : "border-border bg-card hover:bg-muted"
+                    activeId === d.id ? "border-ocean bg-tone-blue-bg/40" : "border-border bg-card hover:bg-muted"
                   )}
                 >
-                  <p className="font-medium">{d.title}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {d.tenant_name} · <RelativeTime iso={d.created_at} />
+                  <p className="line-clamp-2 font-medium">{d.summary || "No summary text"}</p>
+                  <p className="text-xs text-muted-foreground capitalize">
+                    {d.subject_type} · <RelativeTime iso={d.created_at} />
                   </p>
                 </button>
               </li>
             ))}
           </ul>
-          {selected && (
-            <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-sm">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="font-heading text-lg font-bold">{selected.title}</h3>
-                <Link href={sourceLink(selected)} className="text-sm font-medium text-primary hover:underline">
-                  Open the {selected.target.kind}
-                </Link>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {selected.tenant_name} · from {selected.created_by} · <RelativeTime iso={selected.created_at} />
-              </p>
-              {selected.status === "pending_review" ? (
-                <PendingDraft key={selected.id} draft={selected} />
-              ) : selected.status === "approved" ? (
-                <PublishedDraft draft={selected} />
-              ) : (
-                <div className="flex flex-col gap-2">
-                  <p className="text-sm text-muted-foreground">Denied by {selected.reviewed_by}.</p>
-                  {selected.deny_reason && <p className="rounded-md bg-muted/60 px-3 py-2 text-sm">{selected.deny_reason}</p>}
-                  <p className="text-sm whitespace-pre-wrap text-muted-foreground">{selected.body}</p>
+          <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-sm">
+            {detailLoading ? (
+              <Skeleton className="h-48 w-full" />
+            ) : detailError || !detail ? (
+              <p className="text-sm text-muted-foreground">This draft isn&rsquo;t available any more.</p>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="font-heading text-lg font-bold capitalize">{detail.subject_type} analysis</h3>
+                  <Link href={subjectHref(detail)} className="text-sm font-medium text-primary hover:underline">
+                    Open the {detail.subject_type}
+                  </Link>
                 </div>
-              )}
-            </div>
-          )}
+                {detail.status === "pending_review" ? (
+                  <DraftReview key={detail.id} draft={detail} onDecided={() => setSelectedId(null)} />
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    This draft was {detail.status.replace("_", " ")}
+                    {detail.decided_at ? <> <RelativeTime iso={detail.decided_at} /></> : ""}.
+                  </p>
+                )}
+              </>
+            )}
+          </div>
         </div>
       )}
     </section>

@@ -1,3 +1,5 @@
+import type { AnalysisJob } from "@/lib/ai/types";
+
 // Duplicated from lib/alerts/types.ts rather than imported, to avoid a
 // circular type-only import (alerts re-exports Incident from here since
 // escalating an alert returns one).
@@ -129,6 +131,9 @@ export interface Incident {
   // See IncidentListItem above — added to the backend 19-20 Oct 2026.
   branch_label?: string;
   is_test?: boolean;
+  // Latest iRES AI job, only when the request sends X-Tenant-ID; null when
+  // there's none visible.
+  ai_analysis?: AnalysisJob | null;
 }
 
 // POST /incidents/ — confirmed live to return only these 7 fields, even

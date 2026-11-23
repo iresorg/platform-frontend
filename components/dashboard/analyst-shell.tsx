@@ -50,7 +50,7 @@ const SECURITY_NAV_LINKS = [
   { href: "/vulnerabilities", label: "Vulnerabilities", icon: ShieldAlert, permission: "finding.read", match: (p: string) => p === "/vulnerabilities" },
   { href: "/compliance", label: "Compliance", icon: FileBarChart, permission: "compliance.read", match: (p: string) => p === "/compliance" },
   { href: "/threat-intel", label: "Threat Intel", icon: AlertOctagon, permission: "intel.read", match: (p: string) => p === "/threat-intel" },
-  { href: "/ai-review", label: "iRES AI", icon: Sparkles, permission: "ai.review", match: (p: string) => p === "/ai-review" },
+  { href: "/ai-review", label: "iRES AI", icon: Sparkles, permission: "ai.view", match: (p: string) => p === "/ai-review" },
 ];
 
 const ADMIN_NAV_LINKS = [

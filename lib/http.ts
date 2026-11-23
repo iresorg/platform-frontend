@@ -64,7 +64,7 @@ export async function apiRequest<T>(
         window.dispatchEvent(new Event("ires:unauthorized"));
       }
     }
-    throw new ApiError(message, res.status);
+    throw new ApiError(message, res.status, code);
   }
 
   if (res.status === 204) return undefined as T;

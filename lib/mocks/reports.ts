@@ -11,8 +11,7 @@ import { mockDelay } from "@/lib/mocks/helpers";
 export interface MockReport {
   id: string;
   tenant_name: string;
-  // ires_ai: created from a published iRES AI draft; period holds its title.
-  type: "monthly" | "executive" | "ires_ai";
+  type: "monthly" | "executive";
   period: string;
   // requested: asked for from the portal, not generated yet.
   status: "requested" | "generating" | "ready" | "failed";
@@ -24,14 +23,7 @@ export interface MockReport {
 export const REPORT_TYPE_LABEL: Record<MockReport["type"], string> = {
   monthly: "Monthly",
   executive: "Executive",
-  ires_ai: "iRES AI",
 };
-
-export function addMockReport(input: Pick<MockReport, "tenant_name" | "type" | "period" | "generated_by" | "body">): MockReport {
-  const report: MockReport = { ...input, id: `r${reports.length + 1}-${Date.now().toString(36)}`, status: "ready", generated_at: new Date().toISOString() };
-  reports = [report, ...reports];
-  return report;
-}
 
 let reports: MockReport[] = [
   { id: "r1", tenant_name: "Meridian VI", type: "monthly", period: "September 2026", status: "ready", generated_at: "2026-10-01T09:00:00Z", generated_by: "tier2@iresorg.com" },

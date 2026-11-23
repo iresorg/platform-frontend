@@ -1,3 +1,4 @@
+import { tenantHeaders } from "@/lib/ai/api";
 import { apiRequest } from "@/lib/http";
 import type {
   Alert,
@@ -19,7 +20,7 @@ export async function fetchAlerts(filters?: AlertFilters): Promise<Paginated<Ale
 }
 
 export async function fetchAlert(id: string): Promise<AlertDetail> {
-  return apiRequest<AlertDetail>(`/api/v1/alerts/${id}/`);
+  return apiRequest<AlertDetail>(`/api/v1/alerts/${id}/`, { headers: tenantHeaders() });
 }
 
 export async function fetchAlertStats(): Promise<AlertStats> {

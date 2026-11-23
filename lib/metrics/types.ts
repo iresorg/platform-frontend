@@ -21,6 +21,9 @@ export interface MetricsOverview {
   // optional since nothing here depends on them yet.
   enriched_share?: number;
   endpoints?: { active: number; total: number };
+  // iRES AI drafts waiting for review, with ?customer_id=; null when no
+  // single authorised tenant can be chosen.
+  ai_pending?: number | null;
 }
 
 export interface MetricsTrendPoint {

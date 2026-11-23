@@ -1,3 +1,4 @@
+import { tenantHeaders } from "@/lib/ai/api";
 import { apiRequest } from "@/lib/http";
 import type {
   AddNotePayload,
@@ -52,7 +53,7 @@ export async function fetchIncidents(
 }
 
 export async function fetchIncident(id: string): Promise<Incident> {
-  return apiRequest<Incident>(`/api/v1/incidents/${id}/`);
+  return apiRequest<Incident>(`/api/v1/incidents/${id}/`, { headers: tenantHeaders() });
 }
 
 export async function createIncident(

@@ -2,6 +2,7 @@
 // Alert status is one of NEW, ACKNOWLEDGED, IN_PROGRESS, RESOLVED,
 // DISMISSED (from GET /alerts/stats/) but stays `string` so an unexpected
 // value renders instead of breaking.
+import type { AnalysisJob } from "@/lib/ai/types";
 import type { IncidentSeverity } from "@/lib/incidents/types";
 
 export interface Alert {
@@ -37,6 +38,8 @@ export interface AlertDetail extends Alert {
   triaged_by_email: string | null;
   triaged_at: string | null;
   updated_at: string;
+  // Latest iRES AI job (sent with X-Tenant-ID); null when there's none.
+  ai_analysis?: AnalysisJob | null;
 }
 
 export interface AlertStats {

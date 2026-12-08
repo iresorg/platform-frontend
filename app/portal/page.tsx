@@ -7,7 +7,6 @@ import { ColorBadge } from "@/components/ui/color-badge";
 import { DeviceHealthCard } from "@/components/portal/device-health-card";
 import { RealProtectionBanner } from "@/components/portal/real-protection-banner";
 import { EmptyState } from "@/components/shared/empty-state";
-import { MockDataBanner } from "@/components/shared/mock-data-banner";
 import { SkeletonCard, SkeletonTable } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -81,7 +80,6 @@ export default function PortalPage() {
               / 100 · {posture.label}{posture.trend === "up" ? " · trending up" : posture.trend === "down" ? " · trending down" : ""}
             </span>
           </div>
-          <MockDataBanner endpoint="portal.overview.posture" />
         </section>
       )}
 

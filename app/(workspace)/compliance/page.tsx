@@ -3,7 +3,6 @@
 import { RequirePermission } from "@/components/auth/require-permission";
 
 import { FrameworkScore } from "@/components/shared/framework-score";
-import { MockDataBanner } from "@/components/shared/mock-data-banner";
 import { ColorBadge } from "@/components/ui/color-badge";
 import { useMockComplianceQuery } from "@/lib/mocks/compliance";
 
@@ -17,8 +16,6 @@ export default function CompliancePage() {
         <h1 className="text-xl">Compliance</h1>
         <p className="text-sm text-muted-foreground">Framework coverage for the active tenant.</p>
       </div>
-
-      <MockDataBanner endpoint="GET /compliance" />
 
       {isLoading && <p className="text-sm text-muted-foreground">Loading...</p>}
 

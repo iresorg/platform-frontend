@@ -28,6 +28,9 @@ export function useTenantSwitch() {
   const switchTo = useCallback(
     async (tenantId: string) => {
       try {
+        // Stop in-flight requests and polling for the old tenant first, so
+        // none of them land in the cache after the token changes.
+        await queryClient.cancelQueries();
         const res = await mutation.mutateAsync(tenantId);
         // The response carries a fresh token already scoped to the new
         // tenant — pass it straight through so the confirmation /me call

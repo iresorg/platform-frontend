@@ -8,7 +8,6 @@ import { DraftsSection } from "@/components/ai/drafts-section";
 import { ScanDialog } from "@/components/ai/scan-dialog";
 import { ScansSection } from "@/components/ai/scans-section";
 import { WorkerStrip } from "@/components/ai/worker-strip";
-import { MockDataBanner } from "@/components/shared/mock-data-banner";
 import { Button } from "@/components/ui/button";
 import { useCan } from "@/hooks/use-can";
 import type { AiScan } from "@/lib/ai/types";
@@ -44,7 +43,6 @@ function IresAiScreen() {
         {canScan && (
           <>
             <h2 className="mt-2 font-heading text-lg font-bold">Scans and worker</h2>
-            <MockDataBanner endpoint="/ai/scans and /ai/worker" />
             <WorkerStrip />
             <ScansSection onEdit={(scan) => setDialog({ open: true, scan })} />
           </>

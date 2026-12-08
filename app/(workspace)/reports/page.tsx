@@ -7,7 +7,6 @@ import { FileBarChart, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/auth/auth-provider";
 import { FileDownload } from "@/components/shared/file-download";
-import { MockDataBanner } from "@/components/shared/mock-data-banner";
 import { TenantVisibleMark } from "@/components/shared/tenant-visible-mark";
 import { Button } from "@/components/ui/button";
 import { ColorBadge } from "@/components/ui/color-badge";
@@ -41,8 +40,6 @@ export default function ReportsPage() {
         <h1 className="text-xl">Reports</h1>
         <p className="text-sm text-muted-foreground">Generate and share monthly or executive summaries with a tenant.</p>
       </div>
-
-      <MockDataBanner endpoint="GET/POST /reports" />
 
       <section className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4 shadow-sm">
         <div className="flex flex-col gap-1.5">

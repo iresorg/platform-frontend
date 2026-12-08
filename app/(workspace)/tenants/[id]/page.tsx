@@ -7,7 +7,6 @@ import Link from "next/link";
 import { ArrowLeft, Laptop, Monitor } from "lucide-react";
 import { toast } from "sonner";
 import { SecretOnce } from "@/components/shared/secret-once";
-import { MockDataBanner } from "@/components/shared/mock-data-banner";
 import { SkeletonCard } from "@/components/shared/skeletons";
 import { Button } from "@/components/ui/button";
 import { ColorBadge } from "@/components/ui/color-badge";
@@ -71,7 +70,6 @@ function ScopeTab({ tenantId }: { tenantId: string }) {
   if (!scope) return null;
   return (
     <section className="flex flex-col gap-3">
-      <MockDataBanner endpoint="GET/PUT /tenants/:id/scope" />
       <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
         <p className="mb-3 text-xs font-bold tracking-wide text-muted-foreground uppercase">Rules of engagement</p>
         <ul className="flex flex-col gap-2">
@@ -194,7 +192,6 @@ function ConnectorsTab({ tenantId }: { tenantId: string }) {
   const silent = connector.status === "silent";
   return (
     <section className="flex flex-col gap-3">
-      <MockDataBanner endpoint="GET /tenants/:id/connectors" />
       <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
         <div className="flex items-center justify-between">
           <div>

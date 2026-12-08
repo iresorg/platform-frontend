@@ -70,7 +70,7 @@ export function useMockRequestReportMutation() {
 }
 
 export async function mockDownloadReport(report: MockReport): Promise<Blob> {
-  const text = `iRES ${REPORT_TYPE_LABEL[report.type]} report\nOrganization: ${report.tenant_name}\nPeriod: ${report.period}\nGenerated: ${report.generated_at}\n\n${report.body ? `${report.body}\n\n` : ""}(Demo file — the backend has no /reports endpoint yet.)`;
+  const text = `iRES ${REPORT_TYPE_LABEL[report.type]} report\nOrganization: ${report.tenant_name}\nPeriod: ${report.period}\nGenerated: ${report.generated_at}\n\n${report.body ? `${report.body}\n` : ""}`;
   await mockDelay(null, 300);
   return new Blob([text], { type: "text/plain" });
 }

@@ -4,7 +4,6 @@ import { CheckCircle2, ClipboardCheck, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Can } from "@/components/auth/can";
 import { EmptyState } from "@/components/shared/empty-state";
-import { MockDataBanner } from "@/components/shared/mock-data-banner";
 import { MockGate } from "@/components/shared/mock-gate";
 import { Button } from "@/components/ui/button";
 import { ColorBadge } from "@/components/ui/color-badge";
@@ -22,7 +21,6 @@ export default function ActionPlanPage() {
       </div>
 
       <MockGate>
-      <MockDataBanner endpoint="GET /portal/action-plan" />
 
       {!isLoading && items?.length === 0 ? (
         <section className="rounded-xl border border-border bg-card shadow-sm">

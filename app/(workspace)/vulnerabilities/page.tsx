@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { ShieldAlert } from "lucide-react";
 import { Can } from "@/components/auth/can";
 import { DataTable, type DataTableColumn } from "@/components/shared/data-table";
-import { MockDataBanner } from "@/components/shared/mock-data-banner";
 import { DeadlineBadge, RiskBadge } from "@/components/shared/risk-badge";
 import { Button } from "@/components/ui/button";
 import { ColorBadge } from "@/components/ui/color-badge";
@@ -94,7 +93,6 @@ function ScoreDrawer({ finding, onClose }: { finding: MockFinding | null; onClos
                 {finding.status === "rescan_pending" ? "Rescan pending" : rescan.isPending ? "Requesting..." : `Request rescan of ${target}`}
               </Button>
             </Can>
-            <MockDataBanner endpoint="GET /findings, POST /findings/:id/rescan (asset + CVE)" />
           </>
         )}
       </DialogContent>
@@ -122,8 +120,6 @@ export default function VulnerabilitiesPage() {
         <h1 className="text-xl">Vulnerabilities</h1>
         <p className="text-sm text-muted-foreground">Ranked by risk, highest first — never re-ranked client-side.</p>
       </div>
-
-      <MockDataBanner endpoint="GET /findings" />
 
       <Select value={band || "all"} onValueChange={(v) => setBand(v === "all" ? "" : v)}>
         <SelectTrigger size="sm" className="w-44" aria-label="Filter by band"><SelectValue /></SelectTrigger>

@@ -3,7 +3,6 @@
 import { AlertOctagon } from "lucide-react";
 import { ConfidenceMeter } from "@/components/shared/confidence-meter";
 import { DataTable, type DataTableColumn } from "@/components/shared/data-table";
-import { MockDataBanner } from "@/components/shared/mock-data-banner";
 import { CopyButton } from "@/components/shared/copy-button";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { useMockIntelQuery, type MockIntelMatch } from "@/lib/mocks/intel";
@@ -44,8 +43,6 @@ export default function ThreatIntelPage() {
         <h1 className="text-xl">Threat Intel</h1>
         <p className="text-sm text-muted-foreground">Indicators matched across every tenant.</p>
       </div>
-
-      <MockDataBanner endpoint="GET /intel/matches" />
 
       <DataTable
         columns={columns}

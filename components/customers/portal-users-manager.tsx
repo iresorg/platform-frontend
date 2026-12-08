@@ -19,11 +19,18 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useCreateCustomerUserMutation, useCustomerUsersQuery, useDisableCustomerUserMutation } from "@/lib/customers/queries";
+import {
+  useCreateCustomerUserMutation,
+  useCustomerUsersQuery,
+  useDisableCustomerUserMutation,
+  useResendInviteMutation,
+} from "@/lib/customers/queries";
 import type { AdminCreateUserResponse, AdminCustomerUser } from "@/lib/customers/types";
 
-// A client's portal users, managed from the SOC side (POST
-// /admin/customers/:id/users and /admin/users/:id/disable, Admin only).
+// A client's portal users, managed from the SOC side: invite and resend
+// (POST /admin/customers/:id/users, /admin/users/:id/resend-invite/ —
+// admin, or Tier 2 for assigned customers) and disable
+// (/admin/users/:id/disable — admin only).
 // Used on the customer detail page and when an admin views a client's
 // portal Users page.
 function InviteUserDialog({ customerId, open, onOpenChange }: { customerId: string; open: boolean; onOpenChange: (o: boolean) => void }) {
@@ -133,7 +140,32 @@ const STATUS_TONE: Record<AdminCustomerUser["status"], "blue" | "emerald" | "sla
   disabled: "slate",
 };
 
-export function PortalUsersManager({ customerId, canManage }: { customerId: string; canManage: boolean }) {
+function ResendInviteButton({ customerId, user }: { customerId: string; user: AdminCustomerUser }) {
+  const resend = useResendInviteMutation(customerId);
+  async function send() {
+    try {
+      await resend.mutateAsync(user.id);
+      toast.success(`New invite email requested for ${user.email}.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't resend the invite.");
+    }
+  }
+  return (
+    <Button variant="ghost" size="sm" disabled={resend.isPending} onClick={() => void send()}>
+      {resend.isPending ? "Resending..." : "Resend invite"}
+    </Button>
+  );
+}
+
+export function PortalUsersManager({
+  customerId,
+  canInvite,
+  canDisable,
+}: {
+  customerId: string;
+  canInvite: boolean;
+  canDisable: boolean;
+}) {
   const { data, isLoading } = useCustomerUsersQuery(customerId);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [disableTarget, setDisableTarget] = useState<AdminCustomerUser | null>(null);
@@ -141,7 +173,7 @@ export function PortalUsersManager({ customerId, canManage }: { customerId: stri
   return (
     <div className="flex flex-col">
       <div className="mb-3 flex justify-end">
-        {canManage && (
+        {canInvite && (
           <Button size="sm" onClick={() => setInviteOpen(true)}>
             <UserPlus aria-hidden="true" /> Invite user
           </Button>
@@ -166,7 +198,8 @@ export function PortalUsersManager({ customerId, canManage }: { customerId: stri
                   </span>
                 )}
                 <ColorBadge tone={STATUS_TONE[u.status]} variant="outline">{u.status}</ColorBadge>
-                {canManage && u.status !== "disabled" && (
+                {canInvite && u.status === "invited" && <ResendInviteButton customerId={customerId} user={u} />}
+                {canDisable && u.status !== "disabled" && (
                   <Button variant="ghost" size="sm" onClick={() => setDisableTarget(u)}>Disable</Button>
                 )}
               </div>
@@ -174,11 +207,9 @@ export function PortalUsersManager({ customerId, canManage }: { customerId: stri
           ))}
         </div>
       )}
-      {canManage && (
-        <>
-          <InviteUserDialog customerId={customerId} open={inviteOpen} onOpenChange={setInviteOpen} />
-          <DisableUserDialog customerId={customerId} user={disableTarget} onOpenChange={(o) => !o && setDisableTarget(null)} />
-        </>
+      {canInvite && <InviteUserDialog customerId={customerId} open={inviteOpen} onOpenChange={setInviteOpen} />}
+      {canDisable && (
+        <DisableUserDialog customerId={customerId} user={disableTarget} onOpenChange={(o) => !o && setDisableTarget(null)} />
       )}
     </div>
   );

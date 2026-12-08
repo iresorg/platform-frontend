@@ -5,7 +5,6 @@ import { Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Can } from "@/components/auth/can";
 import { DataTable, type DataTableColumn } from "@/components/shared/data-table";
-import { MockDataBanner } from "@/components/shared/mock-data-banner";
 import { RelativeTime } from "@/components/shared/relative-time";
 import { ColorBadge, type BadgeTone } from "@/components/ui/color-badge";
 import {
@@ -59,7 +58,6 @@ function AssetDrawer({ asset, onClose }: { asset: MockAsset | null; onClose: () 
                 </Can>
               </div>
             </div>
-            <MockDataBanner endpoint="GET /assets, PATCH /assets/:id" />
           </>
         )}
       </DialogContent>
@@ -91,8 +89,6 @@ export default function AssetsPage() {
         <h1 className="text-xl">Assets</h1>
         <p className="text-sm text-muted-foreground">Every known device, across tenants.</p>
       </div>
-
-      <MockDataBanner endpoint="GET /assets" />
 
       <div className="flex flex-wrap items-center gap-2">
         <Select value={criticality || "all"} onValueChange={(v) => setCriticality(v === "all" ? "" : v)}>

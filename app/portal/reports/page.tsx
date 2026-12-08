@@ -8,7 +8,6 @@ import { toast } from "sonner";
 import { useAuth } from "@/components/auth/auth-provider";
 import { EmptyState } from "@/components/shared/empty-state";
 import { FileDownload } from "@/components/shared/file-download";
-import { MockDataBanner } from "@/components/shared/mock-data-banner";
 import { MockGate } from "@/components/shared/mock-gate";
 import { Button } from "@/components/ui/button";
 import { ColorBadge } from "@/components/ui/color-badge";
@@ -72,7 +71,6 @@ export default function PortalReportsPage() {
       </div>
 
       <MockGate>
-      <MockDataBanner endpoint="GET/POST /portal/reports" />
       <RequestReport />
 
       {!isLoading && reports?.length === 0 ? (

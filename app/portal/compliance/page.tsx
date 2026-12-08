@@ -3,7 +3,6 @@
 import { RequirePermission } from "@/components/auth/require-permission";
 
 import { FrameworkScore } from "@/components/shared/framework-score";
-import { MockDataBanner } from "@/components/shared/mock-data-banner";
 import { MockGate } from "@/components/shared/mock-gate";
 import { useMockPortalComplianceQuery } from "@/lib/mocks/compliance";
 
@@ -19,7 +18,6 @@ export default function PortalCompliancePage() {
       </div>
 
       <MockGate>
-      <MockDataBanner endpoint="GET /portal/compliance" />
 
       {isLoading && <p className="text-sm text-muted-foreground">Loading...</p>}
 

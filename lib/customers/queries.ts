@@ -11,6 +11,7 @@ import {
   fetchCustomers,
   onboardCustomer,
 } from "@/lib/customers/api";
+import { resendInvite } from "@/lib/auth/invite-api";
 import type { AdminCreateUserPayload, AdminCustomerOnboardPayload } from "@/lib/customers/types";
 
 export const customerKeys = {
@@ -75,6 +76,14 @@ export function useDisableCustomerUserMutation(customerId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (userId: string) => disableCustomerUser(userId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: customerKeys.users(customerId) }),
+  });
+}
+
+export function useResendInviteMutation(customerId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) => resendInvite(userId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: customerKeys.users(customerId) }),
   });
 }

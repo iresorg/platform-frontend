@@ -130,10 +130,10 @@ function EndpointsCard({ customerId }: { customerId: string }) {
   );
 }
 
-function PortalUsersCard({ customerId, canManage }: { customerId: string; canManage: boolean }) {
+function PortalUsersCard({ customerId, canInvite, canDisable }: { customerId: string; canInvite: boolean; canDisable: boolean }) {
   return (
     <Card title="Portal users">
-      <PortalUsersManager customerId={customerId} canManage={canManage} />
+      <PortalUsersManager customerId={customerId} canInvite={canInvite} canDisable={canDisable} />
     </Card>
   );
 }
@@ -145,6 +145,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
   // "Lead only" in the addendum — see lib/auth/permissions.ts for the
   // admin-tier mapping and why.
   const canManage = can("customer.manage");
+  const canInvite = can("customer.invite");
 
   return (
     <RequirePermission code="customer.read">
@@ -171,7 +172,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
       <OnboardingCard customerId={id} />
       <EndpointsCard customerId={id} />
       <ContactsCard customerId={id} />
-      <PortalUsersCard customerId={id} canManage={canManage} />
+      <PortalUsersCard customerId={id} canInvite={canInvite} canDisable={canManage} />
     </div>
     </RequirePermission>
   );

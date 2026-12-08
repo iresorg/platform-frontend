@@ -34,6 +34,9 @@ function submissionError(err: unknown, noun: string): string {
   }
   if (err.status === 409) return "That request clashed with another one. Try again.";
   if (err.status === 422) return "This case has no alert evidence iRES AI can analyse.";
+  if (err.status === 503 && err.code === "AI_PILOT_DISABLED") {
+    return "iRES AI analysis isn't available for this customer. The rest of this page works as usual.";
+  }
   if (err.status === 503) return "New analysis is paused for this client right now.";
   return err.message;
 }

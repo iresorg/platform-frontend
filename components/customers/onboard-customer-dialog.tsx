@@ -107,6 +107,15 @@ export function OnboardCustomerDialog({
       closeAndReset();
       onOnboarded?.(result.items);
     } catch (err) {
+      // The form stays filled in on any error so the operator can fix it
+      // and retry; this one needs the Wazuh group mapping resolved first.
+      if (err instanceof ApiError && err.status === 409 && err.code === "WAZUH_GROUP_ALREADY_ASSIGNED") {
+        toast.error(
+          "That Wazuh group is already assigned to another customer. Fix the mapping (customer ID or branch groups), then try again.",
+          { duration: 10000 }
+        );
+        return;
+      }
       toast.error(err instanceof ApiError ? err.message : "Couldn't onboard that customer.");
     }
   }
@@ -134,14 +143,24 @@ export function OnboardCustomerDialog({
       let onboarded = 0;
       let failed = 0;
       const items: AdminCustomerOnboardItem[] = [];
+      const wazuhConflicts: string[] = [];
       for (const payload of payloads) {
         try {
           const result = await onboardMutation.mutateAsync(payload);
           items.push(...result.items);
           onboarded += 1;
-        } catch {
+        } catch (err) {
           failed += 1;
+          if (err instanceof ApiError && err.code === "WAZUH_GROUP_ALREADY_ASSIGNED") {
+            wazuhConflicts.push(payload.customer_name || payload.customer_id);
+          }
         }
+      }
+      if (wazuhConflicts.length > 0) {
+        toast.error(
+          `Wazuh group already assigned to another customer for: ${wazuhConflicts.join(", ")}. Fix the mapping in the file, then upload it again.`,
+          { duration: 10000 }
+        );
       }
       const skipped = candidates.length - payloads.length;
       if (onboarded > 0) {
@@ -150,8 +169,9 @@ export function OnboardCustomerDialog({
             (failed ? ` ${failed} failed.` : "") +
             (skipped ? ` ${skipped} skipped (missing required fields).` : "")
         );
-        closeAndReset();
         onOnboarded?.(items);
+        // Leave the dialog open when some failed, so they can retry.
+        if (failed === 0) closeAndReset();
       } else {
         toast.error("None of the entries in that file could be onboarded.");
       }

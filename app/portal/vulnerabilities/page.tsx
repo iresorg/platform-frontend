@@ -1,7 +1,6 @@
 "use client";
 
 import { ShieldCheck } from "lucide-react";
-import { MockDataBanner } from "@/components/shared/mock-data-banner";
 import { MockGate } from "@/components/shared/mock-gate";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ColorBadge } from "@/components/ui/color-badge";
@@ -47,7 +46,6 @@ export default function PortalVulnerabilitiesPage() {
 
       <h2 className="mt-2 text-sm font-bold tracking-wide text-muted-foreground uppercase">What to fix</h2>
       <MockGate>
-      <MockDataBanner endpoint="GET /portal/vulnerabilities" />
 
       {!isLoading && items.length === 0 ? (
         <section className="rounded-xl border border-border bg-card shadow-sm">

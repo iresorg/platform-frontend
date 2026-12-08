@@ -29,7 +29,7 @@ export default function PortalUsersPage() {
 
         {!tenantId ? null : isIresAdmin ? (
           <section className="rounded-xl border border-border bg-card p-5 shadow-sm">
-            <PortalUsersManager customerId={tenantId} canManage />
+            <PortalUsersManager customerId={tenantId} canInvite canDisable />
           </section>
         ) : (
           <>

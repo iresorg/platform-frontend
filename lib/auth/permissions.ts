@@ -35,6 +35,7 @@ export type GuidePermissionKey =
   | "tenant.tokens"
   | "customer.read"
   | "customer.manage"
+  | "customer.invite"
   | "report.manage"
   | "audit.read"
   | "user.manage"
@@ -84,6 +85,10 @@ const GRANTED_TO: Record<GuidePermissionKey, UserRole[]> = {
   // already the gate for comparable org-management actions).
   "customer.read": ALL_STAFF,
   "customer.manage": ["admin"],
+  // Inviting and resending portal invites: Tier 2 too, for customers
+  // they're assigned to (backend handoff, Dec 2026). Disabling an
+  // account stays customer.manage (admin only).
+  "customer.invite": TIER2_PLUS,
   "report.manage": TIER2_PLUS,
   "audit.read": TIER2_PLUS,
   "user.manage": ["admin"],

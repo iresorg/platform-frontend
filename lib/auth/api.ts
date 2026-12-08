@@ -115,5 +115,5 @@ async function finishRealLogin(data: LoginData): Promise<LoginResult> {
   // Identity, tenant and permissions come from /me. The token has to be
   // passed explicitly — it isn't persisted until this function returns.
   const user = { ...mapMe(await getMe(data.access_token)), session_id: data.session_id };
-  return { token: data.access_token, user };
+  return { token: data.access_token, user, refreshToken: data.refresh_token };
 }

@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api-error";
 import { acceptInvite, getInvitePreview, type InvitePreview } from "@/lib/auth/invite-api";
 import { roleHome } from "@/lib/auth/roles";
+import { storeRefreshToken } from "@/lib/auth/storage";
 import { switchTenant } from "@/lib/tenants/api";
 
 const EYEBROW = "CLIENT PORTAL";
@@ -109,11 +110,13 @@ function AcceptInviteForm() {
     }
     try {
       let user = await refreshSession(data.access_token);
+      storeRefreshToken(data.refresh_token);
       // Open the portal of the organization that sent the invite, even if
       // the account belongs to more than one.
       const tenantId = data.active_tenant?.id;
       if (tenantId && user.customer_id !== tenantId) {
         const switched = await switchTenant({ tenant_id: tenantId });
+        storeRefreshToken(switched.refresh_token);
         user = await refreshSession(switched.access_token ?? data.access_token);
       }
       router.replace(roleHome(user.role));

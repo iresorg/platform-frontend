@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/components/auth/auth-provider";
 import { roleHome, STAFF_ROUTE_PREFIXES } from "@/lib/auth/roles";
 import { isStaffRole } from "@/lib/auth/types";
+import { storeRefreshToken } from "@/lib/auth/storage";
 import { useSwitchTenantMutation } from "@/lib/tenants/queries";
 
 // Detail pages belong to one tenant's data — after switching they'd 404,
@@ -38,6 +39,7 @@ export function useTenantSwitch() {
         // old token here was the actual bug: /me would always re-report
         // the tenant it was already scoped to, no matter what was switched
         // to, because nothing had told it to look at a different token.)
+        storeRefreshToken(res.refresh_token);
         const me = await refreshSession(res.access_token);
 
         // Confirm rather than assume: only /me reflects what the API will

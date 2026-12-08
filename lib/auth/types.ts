@@ -40,4 +40,6 @@ export interface LoginCredentials {
 export interface LoginResult {
   token: string;
   user: AuthUser;
+  // For renewing the session when the access token expires.
+  refreshToken?: string;
 }

@@ -68,6 +68,8 @@ export interface SwitchTenantResponse {
   // unrelated JWT snapshot; this new one is what the caller should
   // actually switch to using.
   access_token?: string;
+  // Stored when sent, so a later refresh renews the new tenant's session.
+  refresh_token?: string;
 }
 
 // CONFIRMED from a live response. `id` is the membership id (used in the

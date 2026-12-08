@@ -11,8 +11,8 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { completeMfaLogin, login as loginRequest, mapMe } from "@/lib/auth/api";
 import { realLogout } from "@/lib/auth/real-api";
-import { clearAuth, getStoredToken, getStoredUser, storeAuth } from "@/lib/auth/storage";
-import { getMe } from "@/lib/tenants/api";
+import { clearAuth, getStoredToken, getStoredUser, storeAuth, storeRefreshToken } from "@/lib/auth/storage";
+import { getMe, switchTenant } from "@/lib/tenants/api";
 import { USE_MOCK_AUTH } from "@/lib/config";
 import { isUserRole } from "@/lib/auth/types";
 import type { AuthUser, LoginCredentials } from "@/lib/auth/types";
@@ -85,16 +85,51 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener("ires:unauthorized", handleUnauthorized);
   }, [router]);
 
+  // A renewed token should belong to the same session and client. Re-read
+  // /me so tier, tenant and permissions stay current, and if the backend
+  // handed back a token for a different client than the one in use, switch
+  // back so no screen mixes two clients' data.
+  useEffect(() => {
+    function handleRefreshed() {
+      const before = getStoredUser();
+      const token = getStoredToken();
+      if (!before || !token) return;
+      getMe(token)
+        .then(async (me) => {
+          if (getStoredToken() !== token) return;
+          const wanted = before.customer_id;
+          if (wanted && me.active_tenant?.id !== wanted && me.tenants.some((t) => t.id === wanted)) {
+            const res = await switchTenant({ tenant_id: wanted });
+            if (res.access_token) {
+              storeRefreshToken(res.refresh_token);
+              me = await getMe(res.access_token);
+              storeAuth(res.access_token, { ...mapMe(me), session_id: before.session_id });
+              setUser({ ...mapMe(me), session_id: before.session_id });
+              return;
+            }
+          }
+          const refreshed: AuthUser = { ...mapMe(me), session_id: before.session_id };
+          storeAuth(token, refreshed);
+          setUser(refreshed);
+        })
+        .catch(() => {});
+    }
+    window.addEventListener("ires:token-refreshed", handleRefreshed);
+    return () => window.removeEventListener("ires:token-refreshed", handleRefreshed);
+  }, []);
+
   const login = useCallback(async (credentials: LoginCredentials) => {
-    const { token, user: loggedInUser } = await loginRequest(credentials);
+    const { token, user: loggedInUser, refreshToken } = await loginRequest(credentials);
     storeAuth(token, loggedInUser);
+    storeRefreshToken(refreshToken);
     setUser(loggedInUser);
     return loggedInUser;
   }, []);
 
   const completeMfa = useCallback(async (challengeToken: string, code: string) => {
-    const { token, user: loggedInUser } = await completeMfaLogin(challengeToken, code);
+    const { token, user: loggedInUser, refreshToken } = await completeMfaLogin(challengeToken, code);
     storeAuth(token, loggedInUser);
+    storeRefreshToken(refreshToken);
     setUser(loggedInUser);
     return loggedInUser;
   }, []);

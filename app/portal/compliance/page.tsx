@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { FileBarChart, MonitorCheck } from "lucide-react";
-import { RequirePermission } from "@/components/auth/require-permission";
 import { EmptyState } from "@/components/shared/empty-state";
 import { FrameworkScore } from "@/components/shared/framework-score";
 import { Button } from "@/components/ui/button";
@@ -56,7 +55,7 @@ function DeviceAssessments({ deviceId }: { deviceId: string }) {
   );
 }
 
-function ComplianceContent() {
+export default function PortalCompliancePage() {
   const [deviceId, setDeviceId] = useState("");
   const { data: devices, isPending, isError, refetch } = usePortalEndpointsQuery();
   const selected = devices?.find((device) => device.id === deviceId) ?? devices?.[0];
@@ -94,8 +93,4 @@ function ComplianceContent() {
       )}
     </div>
   );
-}
-
-export default function PortalCompliancePage() {
-  return <RequirePermission code="reports.view"><ComplianceContent /></RequirePermission>;
 }

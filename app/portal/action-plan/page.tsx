@@ -54,7 +54,7 @@ export default function ActionPlanPage() {
                 Confirmed {new Date(item.acknowledged_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
               </p>
             ) : (
-              <Can code="portal.plan.complete">
+              <Can code="portal.incident.ack">
                 <Button size="sm" className="mt-3" disabled={acknowledge.isPending} onClick={() => void confirm(item)}>
                   Confirm action taken
                 </Button>

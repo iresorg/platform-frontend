@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { FileBarChart } from "lucide-react";
-import { RequirePermission } from "@/components/auth/require-permission";
 import { EmptyState } from "@/components/shared/empty-state";
 import { FileDownload } from "@/components/shared/file-download";
 import { Button } from "@/components/ui/button";
@@ -13,7 +12,7 @@ import { CUSTOMER_STATUS_LABEL } from "@/lib/portal/format";
 import { usePortalReportQuery } from "@/lib/portal/queries";
 import type { PortalReportType } from "@/lib/portal/types";
 
-function ReportsContent() {
+export default function PortalReportsPage() {
   const currentMonth = new Date().toISOString().slice(0, 7);
   const [period, setPeriod] = useState(currentMonth);
   const [type, setType] = useState<PortalReportType>("monthly");
@@ -89,8 +88,4 @@ function ReportsContent() {
       )}
     </div>
   );
-}
-
-export default function PortalReportsPage() {
-  return <RequirePermission code="reports.view"><ReportsContent /></RequirePermission>;
 }

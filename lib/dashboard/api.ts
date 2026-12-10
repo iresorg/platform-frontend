@@ -23,8 +23,11 @@ export function fetchProtectionStatus(): Promise<ProtectionStatus> {
   return apiRequest<ProtectionStatus>("/api/v1/dashboard/protection-status/");
 }
 
-export function fetchVulnerabilityPosture(): Promise<VulnerabilityPosture> {
-  return apiRequest<VulnerabilityPosture>("/api/v1/dashboard/vulnerability-posture/");
+export function fetchVulnerabilityPosture(tenantId?: string): Promise<VulnerabilityPosture> {
+  return apiRequest<VulnerabilityPosture>(
+    "/api/v1/dashboard/vulnerability-posture/",
+    tenantId ? { headers: { "X-Tenant-ID": tenantId } } : undefined,
+  );
 }
 
 export async function fetchDashboardEndpoints(): Promise<EndpointCoverage[]> {

@@ -31,7 +31,7 @@ export function isCustomerPortalPath(pathname: string): boolean {
 }
 
 export function isAdminPortalPath(pathname: string): boolean {
-  return /^\/portal(?:\/devices(?:\/add)?|\/users|\/incidents(?:\/[^/]+)?)?\/?$/.test(pathname);
+  return /^\/portal(?:\/devices(?:\/add)?|\/users|\/incidents(?:\/[^/]+)?|\/vulnerabilities|\/compliance|\/action-plan|\/reports)?\/?$/.test(pathname);
 }
 
 // A ?from= value is only followed if it stays on this site. Parsed rather

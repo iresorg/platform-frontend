@@ -2,6 +2,7 @@
 
 import { useAuth } from "@/components/auth/auth-provider";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { fetchVulnerabilityPosture } from "@/lib/dashboard/api";
 import {
   acknowledgePortalCase,
   fetchPortalCase,
@@ -64,6 +65,16 @@ export function usePortalEndpointsQuery() {
     ...options,
     queryKey: [...key, "endpoints"],
     queryFn: () => fetchPortalEndpoints(tenantId),
+  });
+}
+
+export function usePortalVulnerabilityPostureQuery() {
+  const { key, tenantId, ...options } = usePortalScope();
+  return useQuery({
+    ...options,
+    queryKey: [...key, "vulnerability-posture"],
+    queryFn: () => fetchVulnerabilityPosture(tenantId),
+    enabled: options.enabled && Boolean(tenantId),
   });
 }
 

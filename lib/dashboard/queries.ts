@@ -33,7 +33,7 @@ export function useProtectionStatusQuery() {
 export function useVulnerabilityPostureQuery() {
   return useQuery({
     queryKey: ["dashboard", "vulnerability-posture"],
-    queryFn: fetchVulnerabilityPosture,
+    queryFn: () => fetchVulnerabilityPosture(),
     refetchInterval: POLL_REFETCH_INTERVAL,
     retry: false,
   });

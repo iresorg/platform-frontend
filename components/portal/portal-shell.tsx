@@ -59,7 +59,7 @@ function SidebarNav({ pathname, onNavigate }: { pathname: string; onNavigate?: (
         </Link>
       )}
       {NAV_LINKS.filter((link) =>
-        user?.role === "admin" ? isAdminPortalPath(link.href) : !link.permission || can(link.permission)
+        (!link.permission || can(link.permission)) && (user?.role !== "admin" || isAdminPortalPath(link.href))
       ).map((link) => {
         const Icon = link.icon;
         const active = link.match(pathname);

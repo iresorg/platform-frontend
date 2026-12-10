@@ -95,9 +95,9 @@ const GRANTED_TO: Record<GuidePermissionKey, UserRole[]> = {
   "portal.assist": ["admin"],
   "portal.incident.ack": [...BOTH_TENANT, "admin"],
   "portal.devices.enrol": [...TENANT_ADMIN, "admin"],
-  "portal.compliance.read": TENANT_ADMIN,
+  "portal.compliance.read": [...TENANT_ADMIN, "admin"],
   "portal.plan.complete": TENANT_ADMIN,
-  "portal.report.read": TENANT_ADMIN,
+  "portal.report.read": [...TENANT_ADMIN, "admin"],
   "portal.user.manage": [...TENANT_ADMIN, "admin"],
 };
 

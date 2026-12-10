@@ -22,7 +22,7 @@ import { TenantSwitcher } from "@/components/tenants/tenant-switcher";
 import { UserMenu } from "@/components/user-menu";
 import { useAuth } from "@/components/auth/auth-provider";
 import { AppLoadingScreen } from "@/components/shared/app-loading-screen";
-import { isPortalPreviewPath } from "@/lib/auth/roles";
+import { isAdminPortalPath } from "@/lib/auth/roles";
 import { useCan } from "@/hooks/use-can";
 import { cn } from "cn";
 
@@ -59,7 +59,7 @@ function SidebarNav({ pathname, onNavigate }: { pathname: string; onNavigate?: (
         </Link>
       )}
       {NAV_LINKS.filter((link) =>
-        user?.role === "admin" ? isPortalPreviewPath(link.href) : !link.permission || can(link.permission)
+        user?.role === "admin" ? isAdminPortalPath(link.href) : !link.permission || can(link.permission)
       ).map((link) => {
         const Icon = link.icon;
         const active = link.match(pathname);
@@ -90,14 +90,14 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const isPreview = user?.role === "admin";
-  const outsidePreview = isPreview && !isPortalPreviewPath(pathname);
+  const isAssisting = user?.role === "admin";
+  const outsideAdminPortal = isAssisting && !isAdminPortalPath(pathname);
 
   useEffect(() => {
-    if (outsidePreview) router.replace("/portal");
-  }, [outsidePreview, router]);
+    if (outsideAdminPortal) router.replace("/portal");
+  }, [outsideAdminPortal, router]);
 
-  if (outsidePreview) return <AppLoadingScreen />;
+  if (outsideAdminPortal) return <AppLoadingScreen />;
 
   return (
     <div className="flex flex-1">
@@ -172,9 +172,9 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
             key={JSON.stringify([user?.id, user?.role, user?.customer_id])}
             className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4"
           >
-            {isPreview && (
+            {isAssisting && (
               <p role="status" className="rounded-md border border-border bg-card px-4 py-2 text-sm">
-                Read-only preview for {user?.tenant_name ?? "the selected organization"}.
+                Acting on behalf of {user?.tenant_name ?? "the selected organization"} as an iRES administrator.
               </p>
             )}
             {children}

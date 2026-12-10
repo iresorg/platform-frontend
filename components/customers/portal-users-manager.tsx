@@ -61,7 +61,7 @@ function InviteUserDialog({ customerId, open, onOpenChange }: { customerId: stri
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Invite a portal user</DialogTitle>
-          <DialogDescription>They&rsquo;ll get a link that expires in 72 hours.</DialogDescription>
+          <DialogDescription>The invitation link expires in 72 hours.</DialogDescription>
         </DialogHeader>
         {!result ? (
           <div className="flex flex-col gap-4">
@@ -74,8 +74,10 @@ function InviteUserDialog({ customerId, open, onOpenChange }: { customerId: stri
               <Input id="invite-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@client.com" />
             </div>
           </div>
-        ) : (
+        ) : result.invite_url ? (
           <SecretOnce label="invite link" value={result.invite_url} />
+        ) : (
+          <p role="status" className="text-sm">Invitation email requested for {result.email}.</p>
         )}
         <DialogFooter>
           {!result ? (

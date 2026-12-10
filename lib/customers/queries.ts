@@ -83,7 +83,7 @@ export function useDisableCustomerUserMutation(customerId: string) {
 export function useResendInviteMutation(customerId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (userId: string) => resendInvite(userId),
+    mutationFn: (userId: string) => resendInvite(userId, customerId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: customerKeys.users(customerId) }),
   });
 }

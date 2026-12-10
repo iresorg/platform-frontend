@@ -38,8 +38,9 @@ export async function fetchPortalEndpoints(tenantId?: string): Promise<PortalEnd
   return apiRequest<PortalEndpoint[]>("/api/v1/portal/endpoints", portalRequest(tenantId));
 }
 
-export async function acknowledgePortalCase(id: string): Promise<PortalAcknowledgeResponse> {
+export async function acknowledgePortalCase(id: string, tenantId?: string): Promise<PortalAcknowledgeResponse> {
   return apiRequest<PortalAcknowledgeResponse>(`/api/v1/portal/cases/${id}/acknowledge`, {
+    ...portalRequest(tenantId),
     method: "POST",
     body: JSON.stringify({}),
   });

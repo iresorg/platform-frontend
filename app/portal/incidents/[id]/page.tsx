@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, CheckCircle2, FileQuestion } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/components/auth/auth-provider";
 import { Can } from "@/components/auth/can";
 import { CustomerTimeline } from "@/components/portal/customer-timeline";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -36,6 +37,8 @@ function Section({ title, children, emphasis = false }: { title: string; childre
 
 export default function CustomerAdviceViewPage() {
   const params = useParams<{ id: string }>();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   const { data: caseData, isLoading, isError } = usePortalCaseQuery(params.id);
   const acknowledge = useAcknowledgeCaseMutation();
   const [justAcknowledged, setJustAcknowledged] = useState(false);
@@ -86,7 +89,7 @@ export default function CustomerAdviceViewPage() {
     try {
       await acknowledge.mutateAsync(caseData!.id);
       setJustAcknowledged(true);
-      toast.success("Thanks — we've logged that you acted on this.");
+      toast.success(isAdmin ? "Acknowledged on behalf of the organization." : "Thanks — we've logged that you acted on this.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't record that. Try again.");
     }
@@ -126,7 +129,7 @@ export default function CustomerAdviceViewPage() {
                   ) : acknowledge.isPending ? (
                     "Saving..."
                   ) : (
-                    "We've done this"
+                    isAdmin ? "Acknowledge on behalf of client" : "We've done this"
                   )}
                 </Button>
               </div>

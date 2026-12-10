@@ -69,9 +69,9 @@ export function usePortalEndpointsQuery() {
 
 export function useAcknowledgeCaseMutation() {
   const queryClient = useQueryClient();
-  const { key } = usePortalScope();
+  const { key, tenantId } = usePortalScope();
   return useMutation({
-    mutationFn: (id: string) => acknowledgePortalCase(id),
+    mutationFn: (id: string) => acknowledgePortalCase(id, tenantId),
     onSuccess: (res, id) => {
       queryClient.setQueryData<PortalCaseDetail>([...key, "cases", "detail", id], (old) =>
         old ? { ...old, acknowledged_at: res.acknowledged_at } : old

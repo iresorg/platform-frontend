@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { isCustomerPortalPath, isPortalPreviewPath, roleHome, STAFF_ROUTE_PREFIXES } from "@/lib/auth/roles";
+import { isCustomerPortalPath, isAdminPortalPath, roleHome, STAFF_ROUTE_PREFIXES } from "@/lib/auth/roles";
 import { isStaffRole, isUserRole } from "@/lib/auth/types";
 
 const SESSION_COOKIE = "ires_session";
@@ -47,7 +47,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL(roleHome(role), request.url));
   }
 
-  if (role === "admin" && isCustomerRoute && !isPortalPreviewPath(pathname)) {
+  if (role === "admin" && isCustomerRoute && !isAdminPortalPath(pathname)) {
     return NextResponse.redirect(new URL("/portal", request.url));
   }
 

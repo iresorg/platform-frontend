@@ -72,15 +72,9 @@ export interface AdminCreateUserPayload {
   email: string;
 }
 
-// The invite link is shown once, same as a fleet enrolment token — the
-// backend only ever returns it on this create call.
-export interface AdminCreateUserResponse {
-  id: string;
-  name: string;
-  email: string;
-  status: string;
-  invite_url: string;
-  expires_at: string;
+export interface AdminCreateUserResponse extends AdminCustomerUser {
+  // Older API versions also returned the link on creation.
+  invite_url?: string;
 }
 
 export interface DisableUserResponse {

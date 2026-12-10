@@ -22,14 +22,14 @@ export default function PortalUsersPage() {
           <h1 className="text-2xl">Users</h1>
           <p className="text-sm text-muted-foreground">
             {isIresAdmin
-              ? "This client's portal users. You're managing them as an iRES admin."
+              ? "Invite people to this client's portal and resend pending invitations."
               : "People at your organization with portal access."}
           </p>
         </div>
 
         {!tenantId ? null : isIresAdmin ? (
           <section className="rounded-xl border border-border bg-card p-5 shadow-sm">
-            <PortalUsersManager customerId={tenantId} canInvite canDisable />
+            <PortalUsersManager customerId={tenantId} canInvite canDisable={false} />
           </section>
         ) : (
           <>

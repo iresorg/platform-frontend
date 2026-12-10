@@ -56,6 +56,6 @@ export async function acceptInvite(payload: AcceptInvitePayload): Promise<LoginD
 
 // POST /admin/users/{id}/resend-invite/ — admin, or Tier 2 for a customer
 // they're assigned to. The backend emails the new link itself.
-export async function resendInvite(userId: string): Promise<unknown> {
-  return apiRequest<unknown>(`/api/v1/admin/users/${userId}/resend-invite/`, { method: "POST" });
+export async function resendInvite(userId: string, tenantId: string): Promise<unknown> {
+  return apiRequest<unknown>(`/api/v1/admin/users/${userId}/resend-invite/`, { method: "POST", headers: { "X-Tenant-ID": tenantId } });
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, CheckCircle2, FileQuestion } from "lucide-react";
 import { toast } from "sonner";
+import { Can } from "@/components/auth/can";
 import { CustomerTimeline } from "@/components/portal/customer-timeline";
 import { EmptyState } from "@/components/shared/empty-state";
 import { SkeletonCard } from "@/components/shared/skeletons";
@@ -109,25 +110,27 @@ export default function CustomerAdviceViewPage() {
         {resolved && guidance ? (
           <div className="flex flex-col gap-4">
             <p className="text-base leading-relaxed whitespace-pre-wrap">{guidance}</p>
-            <div>
-              <Button
-                size="sm"
-                variant={acknowledged ? "outline" : "default"}
-                disabled={acknowledged || acknowledge.isPending}
-                onClick={onAcknowledge}
-              >
-                {acknowledged ? (
-                  <>
-                    <CheckCircle2 aria-hidden="true" />
-                    Done
-                  </>
-                ) : acknowledge.isPending ? (
-                  "Saving..."
-                ) : (
-                  "We've done this"
-                )}
-              </Button>
-            </div>
+            <Can code="portal.incident.ack">
+              <div>
+                <Button
+                  size="sm"
+                  variant={acknowledged ? "outline" : "default"}
+                  disabled={acknowledged || acknowledge.isPending}
+                  onClick={onAcknowledge}
+                >
+                  {acknowledged ? (
+                    <>
+                      <CheckCircle2 aria-hidden="true" />
+                      Done
+                    </>
+                  ) : acknowledge.isPending ? (
+                    "Saving..."
+                  ) : (
+                    "We've done this"
+                  )}
+                </Button>
+              </div>
+            </Can>
           </div>
         ) : resolved ? (
           <p className="text-sm leading-relaxed text-muted-foreground">This incident has been resolved. No action is needed from your team.</p>

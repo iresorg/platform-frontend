@@ -17,7 +17,7 @@ const HEAD = "bg-muted/60 text-xs font-bold tracking-wide text-muted-foreground 
 // the top, since those are the actionable ones. No agent IDs, no Wazuh
 // status strings.
 export default function PortalDevicesPage() {
-  const { data: devices, isLoading } = usePortalEndpointsQuery();
+  const { data: devices, isLoading, error } = usePortalEndpointsQuery();
   const [branch, setBranch] = useState<string | null>(null);
 
   // Only shown for multi-branch clients — the column and filter would be
@@ -36,6 +36,8 @@ export default function PortalDevicesPage() {
   });
   const total = devices?.length ?? 0;
   const offline = (devices ?? []).filter((d) => isDeviceOffline(d.status)).length;
+
+  if (error) return <EmptyState icon={MonitorCheck} title="Couldn’t load devices" description={error.message} />;
 
   return (
     <div className="flex flex-col gap-4">

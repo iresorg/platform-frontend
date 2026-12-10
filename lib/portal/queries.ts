@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuth } from "@/components/auth/auth-provider";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   acknowledgePortalCase,
@@ -16,62 +17,66 @@ import { CASE_POLL_INTERVAL_MS, REALTIME_MODE } from "@/lib/config";
 const PORTAL_POLL_INTERVAL_MS = CASE_POLL_INTERVAL_MS * 2;
 const POLL_REFETCH_INTERVAL = REALTIME_MODE === "poll" ? PORTAL_POLL_INTERVAL_MS : false;
 
-export const portalKeys = {
-  all: ["portal"] as const,
-  overview: () => [...portalKeys.all, "overview"] as const,
-  cases: () => [...portalKeys.all, "cases"] as const,
-  caseList: (status?: PortalCaseStatus, page?: number) => [...portalKeys.cases(), "list", status ?? "all", page ?? 1] as const,
-  caseDetail: (id: string) => [...portalKeys.cases(), "detail", id] as const,
-  endpoints: () => [...portalKeys.all, "endpoints"] as const,
-};
+function usePortalScope() {
+  const { user } = useAuth();
+  const tenantId = user?.customer_id;
+  return {
+    key: ["portal", user?.id, user?.role, tenantId] as const,
+    tenantId,
+    enabled: Boolean(user && (user.role !== "admin" || tenantId)),
+    refetchInterval: user?.role === "admin" ? false as const : POLL_REFETCH_INTERVAL,
+    retry: false as const,
+  };
+}
 
 export function usePortalOverviewQuery() {
+  const { key, tenantId, ...options } = usePortalScope();
   return useQuery({
-    queryKey: portalKeys.overview(),
-    queryFn: fetchPortalOverview,
-    refetchInterval: POLL_REFETCH_INTERVAL,
-    retry: false,
+    ...options,
+    queryKey: [...key, "overview"],
+    queryFn: () => fetchPortalOverview(tenantId),
   });
 }
 
 export function usePortalCasesQuery(params?: { status?: PortalCaseStatus; page?: number; page_size?: number }) {
+  const { key, tenantId, ...options } = usePortalScope();
   return useQuery({
-    queryKey: portalKeys.caseList(params?.status, params?.page),
-    queryFn: () => fetchPortalCases(params),
+    ...options,
+    queryKey: [...key, "cases", "list", params?.status, params?.page, params?.page_size],
+    queryFn: () => fetchPortalCases(params, tenantId),
     placeholderData: keepPreviousData,
-    refetchInterval: POLL_REFETCH_INTERVAL,
-    retry: false,
   });
 }
 
 export function usePortalCaseQuery(id: string) {
+  const { key, tenantId, ...options } = usePortalScope();
   return useQuery({
-    queryKey: portalKeys.caseDetail(id),
-    queryFn: () => fetchPortalCase(id),
-    enabled: Boolean(id),
-    refetchInterval: POLL_REFETCH_INTERVAL,
-    retry: false,
+    ...options,
+    queryKey: [...key, "cases", "detail", id],
+    queryFn: () => fetchPortalCase(id, tenantId),
+    enabled: options.enabled && Boolean(id),
   });
 }
 
 export function usePortalEndpointsQuery() {
+  const { key, tenantId, ...options } = usePortalScope();
   return useQuery({
-    queryKey: portalKeys.endpoints(),
-    queryFn: fetchPortalEndpoints,
-    refetchInterval: POLL_REFETCH_INTERVAL,
-    retry: false,
+    ...options,
+    queryKey: [...key, "endpoints"],
+    queryFn: () => fetchPortalEndpoints(tenantId),
   });
 }
 
 export function useAcknowledgeCaseMutation() {
   const queryClient = useQueryClient();
+  const { key } = usePortalScope();
   return useMutation({
     mutationFn: (id: string) => acknowledgePortalCase(id),
     onSuccess: (res, id) => {
-      queryClient.setQueryData<PortalCaseDetail>(portalKeys.caseDetail(id), (old) =>
+      queryClient.setQueryData<PortalCaseDetail>([...key, "cases", "detail", id], (old) =>
         old ? { ...old, acknowledged_at: res.acknowledged_at } : old
       );
-      queryClient.invalidateQueries({ queryKey: portalKeys.overview() });
+      queryClient.invalidateQueries({ queryKey: [...key, "overview"] });
     },
   });
 }

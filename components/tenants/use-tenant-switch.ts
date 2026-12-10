@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "@/components/auth/auth-provider";
-import { roleHome, STAFF_ROUTE_PREFIXES } from "@/lib/auth/roles";
+import { isCustomerPortalPath, roleHome, STAFF_ROUTE_PREFIXES } from "@/lib/auth/roles";
 import { isStaffRole } from "@/lib/auth/types";
 import { storeRefreshToken } from "@/lib/auth/storage";
 import { useSwitchTenantMutation } from "@/lib/tenants/queries";
@@ -14,6 +14,7 @@ import { useSwitchTenantMutation } from "@/lib/tenants/queries";
 // so fall back to their list page.
 const DETAIL_FALLBACKS: [string, string][] = [
   ["/cases/", "/cases"],
+  ["/portal/incidents/", "/portal/incidents"],
   ["/alerts/", "/alerts"],
   ["/customers/", "/customers"],
   ["/tenants/", "/tenants"],
@@ -56,7 +57,7 @@ export function useTenantSwitch() {
         const home = roleHome(me.role);
         const inWrongShell =
           (!isStaffRole(me.role) && STAFF_ROUTE_PREFIXES.some((p) => pathname.startsWith(p))) ||
-          (isStaffRole(me.role) && me.role !== "admin" && pathname.startsWith("/portal"));
+          (isStaffRole(me.role) && me.role !== "admin" && isCustomerPortalPath(pathname));
         const fallback = DETAIL_FALLBACKS.find(([prefix]) => pathname.startsWith(prefix));
         if (inWrongShell) router.replace(home);
         else if (fallback) router.replace(fallback[1]);

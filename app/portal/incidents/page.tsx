@@ -37,7 +37,7 @@ export default function PortalIncidentsPage() {
   // One page covers a customer's whole history at MVP scale, same as the
   // Overview screen — filtering (status, date) happens client-side below
   // rather than round-tripping per filter change.
-  const { data: casesPage, isLoading } = usePortalCasesQuery({ page_size: 100 });
+  const { data: casesPage, isLoading, error } = usePortalCasesQuery({ page_size: 100 });
   const [status, setStatus] = useState<StatusFilter>("all");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -69,6 +69,8 @@ export default function PortalIncidentsPage() {
   function clearFilters() {
     setStatus("all"); setFrom(""); setTo(""); setPage(1);
   }
+
+  if (error) return <EmptyState icon={ShieldCheck} title="Couldn’t load incidents" description={error.message} />;
 
   return (
     <div className="flex flex-col gap-4">

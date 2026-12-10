@@ -37,13 +37,16 @@ function formatDate(iso: string): string {
 export default function PortalPage() {
   const router = useRouter();
   const mockVisible = useMockVisible();
-  const { data: overview, dataUpdatedAt } = usePortalOverviewQuery();
-  const { data: devices } = usePortalEndpointsQuery();
+  const { data: overview, dataUpdatedAt, error: overviewError } = usePortalOverviewQuery();
+  const { data: devices, error: devicesError } = usePortalEndpointsQuery();
   const { data: posture } = useMockPostureQuery();
   // One page covers a customer's whole recent history at MVP scale — see
   // the backend asks for a smaller, purpose-built /portal/overview
   // response that wouldn't need this.
-  const { data: casesPage, isLoading } = usePortalCasesQuery({ page_size: 100 });
+  const { data: casesPage, isLoading, error: casesError } = usePortalCasesQuery({ page_size: 100 });
+  const error = overviewError ?? devicesError ?? casesError;
+  if (error) return <EmptyState icon={ShieldCheck} title="Couldn’t load the portal overview" description={error.message} />;
+
   const cases = casesPage?.results ?? [];
 
   const sorted = [...cases].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());

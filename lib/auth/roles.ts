@@ -26,6 +26,14 @@ export const STAFF_ROUTE_PREFIXES = [
   "/compliance", "/threat-intel", "/ai-review", "/customers", "/tenants", "/reports", "/admin",
 ];
 
+export function isCustomerPortalPath(pathname: string): boolean {
+  return pathname === "/portal" || pathname.startsWith("/portal/");
+}
+
+export function isPortalPreviewPath(pathname: string): boolean {
+  return /^\/portal(?:\/devices|\/incidents(?:\/[^/]+)?)?\/?$/.test(pathname);
+}
+
 // A ?from= value is only followed if it stays on this site. Parsed rather
 // than prefix-checked: browsers read "//host", "/\\host" and "/\t/host" as
 // another origin, and all of those start with "/".

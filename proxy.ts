@@ -1,11 +1,9 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { roleHome, STAFF_ROUTE_PREFIXES } from "@/lib/auth/roles";
-import { isUserRole } from "@/lib/auth/types";
+import { isCustomerPortalPath, isPortalPreviewPath, roleHome, STAFF_ROUTE_PREFIXES } from "@/lib/auth/roles";
+import { isStaffRole, isUserRole } from "@/lib/auth/types";
 
 const SESSION_COOKIE = "ires_session";
-const STAFF_ROLES = new Set(["tier1", "tier2", "admin"]);
-const CUSTOMER_ROUTE_PREFIXES = ["/portal"];
 // Any signed-in role may use these (role checks stay on the client).
 const SHARED_ROUTE_PREFIXES = ["/settings", "/no-organization"];
 
@@ -23,9 +21,7 @@ export function proxy(request: NextRequest) {
   const isAnalystRoute = STAFF_ROUTE_PREFIXES.some((p) =>
     pathname.startsWith(p)
   );
-  const isCustomerRoute = CUSTOMER_ROUTE_PREFIXES.some((p) =>
-    pathname.startsWith(p)
-  );
+  const isCustomerRoute = isCustomerPortalPath(pathname);
 
   const isSharedRoute = SHARED_ROUTE_PREFIXES.some((p) =>
     pathname.startsWith(p)
@@ -43,13 +39,16 @@ export function proxy(request: NextRequest) {
   if (pathname === "/login") {
     return NextResponse.redirect(new URL(roleHome(role), request.url));
   }
-  const isStaff = STAFF_ROLES.has(role);
+  const isStaff = isStaffRole(role);
   if (!isStaff && isAnalystRoute) {
     return NextResponse.redirect(new URL(roleHome(role), request.url));
   }
-  // Admin may also open the client portal.
   if (isStaff && isCustomerRoute && role !== "admin") {
     return NextResponse.redirect(new URL(roleHome(role), request.url));
+  }
+
+  if (role === "admin" && isCustomerRoute && !isPortalPreviewPath(pathname)) {
+    return NextResponse.redirect(new URL("/portal", request.url));
   }
 
   return NextResponse.next();

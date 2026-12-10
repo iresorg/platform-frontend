@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   BarChart3,
@@ -21,6 +21,8 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { TenantSwitcher } from "@/components/tenants/tenant-switcher";
 import { UserMenu } from "@/components/user-menu";
 import { useAuth } from "@/components/auth/auth-provider";
+import { AppLoadingScreen } from "@/components/shared/app-loading-screen";
+import { isPortalPreviewPath } from "@/lib/auth/roles";
 import { useCan } from "@/hooks/use-can";
 import { cn } from "cn";
 
@@ -46,7 +48,6 @@ function SidebarNav({ pathname, onNavigate }: { pathname: string; onNavigate?: (
   const { user } = useAuth();
   return (
     <nav aria-label="Primary" className="flex flex-col gap-1 px-3 pb-3">
-      {/* Admin views the portal of the tenant it's switched into. */}
       {user?.role === "admin" && (
         <Link
           href="/overview"
@@ -57,7 +58,9 @@ function SidebarNav({ pathname, onNavigate }: { pathname: string; onNavigate?: (
           Back to SOC workspace
         </Link>
       )}
-      {NAV_LINKS.filter((l) => !l.permission || can(l.permission)).map((link) => {
+      {NAV_LINKS.filter((link) =>
+        user?.role === "admin" ? isPortalPreviewPath(link.href) : !link.permission || can(link.permission)
+      ).map((link) => {
         const Icon = link.icon;
         const active = link.match(pathname);
         return (
@@ -85,7 +88,16 @@ function SidebarNav({ pathname, onNavigate }: { pathname: string; onNavigate?: (
 export function PortalShell({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const isPreview = user?.role === "admin";
+  const outsidePreview = isPreview && !isPortalPreviewPath(pathname);
+
+  useEffect(() => {
+    if (outsidePreview) router.replace("/portal");
+  }, [outsidePreview, router]);
+
+  if (outsidePreview) return <AppLoadingScreen />;
 
   return (
     <div className="flex flex-1">
@@ -156,7 +168,15 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <div id="main-content" className="flex flex-1 flex-col bg-cool-tint/50 p-4 dark:bg-transparent sm:p-6">
-          <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4">
+          <div
+            key={JSON.stringify([user?.id, user?.role, user?.customer_id])}
+            className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4"
+          >
+            {isPreview && (
+              <p role="status" className="rounded-md border border-border bg-card px-4 py-2 text-sm">
+                Read-only preview for {user?.tenant_name ?? "the selected organization"}.
+              </p>
+            )}
             {children}
           </div>
         </div>

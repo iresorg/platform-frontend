@@ -9,29 +9,33 @@ import type {
   PortalOverview,
 } from "@/lib/portal/types";
 
-export async function fetchPortalOverview(): Promise<PortalOverview> {
-  return apiRequest<PortalOverview>("/api/v1/portal/overview");
+function portalRequest(tenantId?: string): RequestInit | undefined {
+  return tenantId ? { headers: { "X-Tenant-ID": tenantId } } : undefined;
+}
+
+export async function fetchPortalOverview(tenantId?: string): Promise<PortalOverview> {
+  return apiRequest<PortalOverview>("/api/v1/portal/overview", portalRequest(tenantId));
 }
 
 export async function fetchPortalCases(params?: {
   status?: PortalCaseStatus;
   page?: number;
   page_size?: number;
-}): Promise<Paginated<PortalCaseListItem>> {
+}, tenantId?: string): Promise<Paginated<PortalCaseListItem>> {
   const qs = new URLSearchParams();
   if (params?.status) qs.set("status", params.status);
   if (params?.page) qs.set("page", String(params.page));
   if (params?.page_size) qs.set("page_size", String(params.page_size));
   const q = qs.toString();
-  return apiRequest<Paginated<PortalCaseListItem>>(`/api/v1/portal/cases${q ? `?${q}` : ""}`);
+  return apiRequest<Paginated<PortalCaseListItem>>(`/api/v1/portal/cases${q ? `?${q}` : ""}`, portalRequest(tenantId));
 }
 
-export async function fetchPortalCase(id: string): Promise<PortalCaseDetail> {
-  return apiRequest<PortalCaseDetail>(`/api/v1/portal/cases/${id}`);
+export async function fetchPortalCase(id: string, tenantId?: string): Promise<PortalCaseDetail> {
+  return apiRequest<PortalCaseDetail>(`/api/v1/portal/cases/${id}`, portalRequest(tenantId));
 }
 
-export async function fetchPortalEndpoints(): Promise<PortalEndpoint[]> {
-  return apiRequest<PortalEndpoint[]>("/api/v1/portal/endpoints");
+export async function fetchPortalEndpoints(tenantId?: string): Promise<PortalEndpoint[]> {
+  return apiRequest<PortalEndpoint[]>("/api/v1/portal/endpoints", portalRequest(tenantId));
 }
 
 export async function acknowledgePortalCase(id: string): Promise<PortalAcknowledgeResponse> {

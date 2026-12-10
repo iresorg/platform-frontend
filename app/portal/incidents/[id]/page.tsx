@@ -87,7 +87,7 @@ export default function CustomerAdviceViewPage() {
 
   async function onAcknowledge() {
     try {
-      await acknowledge.mutateAsync(caseData!.id);
+      await acknowledge.mutateAsync({ id: caseData!.id, guidanceRevision: caseData!.guidance_revision });
       setJustAcknowledged(true);
       toast.success(isAdmin ? "Acknowledged on behalf of the organization." : "Thanks — we've logged that you acted on this.");
     } catch (err) {

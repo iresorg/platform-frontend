@@ -1,11 +1,10 @@
 "use client";
 
-// Stands in for GET /compliance, GET /portal/compliance — see the backend
-// asks list. No endpoint exists; Security owns the mapping version and
-// control set per C-09, so these numbers are illustrative only.
+// Sample framework mappings for the analyst workspace. Security owns the
+// policy versions and control mappings. These values are illustrative.
 
 import { useQuery } from "@tanstack/react-query";
-import { mockDelay, mockInt } from "@/lib/mocks/helpers";
+import { mockDelay } from "@/lib/mocks/helpers";
 
 export interface MockControl {
   id: string;
@@ -62,22 +61,4 @@ const frameworks = FRAMEWORKS.map(buildFramework);
 
 export function useMockComplianceQuery() {
   return useQuery({ queryKey: ["mock", "compliance"], queryFn: () => mockDelay(frameworks) });
-}
-
-// Portal-safe: plain area titles and a status label, no control IDs or
-// "mapped_checks" internals (guide P7).
-export function toPortalCompliance() {
-  return frameworks.map((f) => ({
-    name: f.name,
-    version: f.version,
-    score: f.score,
-    as_of: f.effective_date,
-    areas: f.controls
-      .filter((c) => c.status !== "not_applicable")
-      .map((c) => ({ plain_title: c.title, status_label: c.status === "passed" ? "In place" : "Needs attention" })),
-  }));
-}
-
-export function useMockPortalComplianceQuery() {
-  return useQuery({ queryKey: ["mock", "portal-compliance"], queryFn: () => mockDelay(toPortalCompliance(), mockInt(300, 500)) });
 }

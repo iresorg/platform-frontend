@@ -5,12 +5,15 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { fetchVulnerabilityPosture } from "@/lib/dashboard/api";
 import {
   acknowledgePortalCase,
+  fetchPortalActionPlan,
+  fetchPortalAssessments,
   fetchPortalCase,
   fetchPortalCases,
   fetchPortalEndpoints,
   fetchPortalOverview,
+  fetchPortalReport,
 } from "@/lib/portal/api";
-import type { PortalCaseDetail, PortalCaseStatus } from "@/lib/portal/types";
+import type { PortalCaseDetail, PortalCaseStatus, PortalReportType } from "@/lib/portal/types";
 import { CASE_POLL_INTERVAL_MS, REALTIME_MODE } from "@/lib/config";
 
 // Slower than the analyst side (30-60s vs 15-30s) — the guide calls this
@@ -78,16 +81,51 @@ export function usePortalVulnerabilityPostureQuery() {
   });
 }
 
+export function usePortalActionPlanQuery(page: number) {
+  const { key, tenantId, ...options } = usePortalScope();
+  return useQuery({
+    ...options,
+    queryKey: [...key, "action-plan", page],
+    queryFn: () => fetchPortalActionPlan(page, tenantId),
+    enabled: options.enabled && Boolean(tenantId),
+  });
+}
+
+export function usePortalAssessmentsQuery(deviceId: string, page: number) {
+  const { key, tenantId } = usePortalScope();
+  return useQuery({
+    queryKey: [...key, "compliance", deviceId, page],
+    queryFn: () => fetchPortalAssessments(deviceId, page, tenantId),
+    enabled: Boolean(tenantId && deviceId),
+    staleTime: 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function usePortalReportQuery(reportType: PortalReportType, period: string) {
+  const { key, tenantId } = usePortalScope();
+  return useQuery({
+    queryKey: [...key, "report", reportType, period],
+    queryFn: () => fetchPortalReport(reportType, period, tenantId),
+    enabled: Boolean(tenantId && period),
+    retry: false,
+  });
+}
+
 export function useAcknowledgeCaseMutation() {
   const queryClient = useQueryClient();
   const { key, tenantId } = usePortalScope();
   return useMutation({
-    mutationFn: (id: string) => acknowledgePortalCase(id, tenantId),
-    onSuccess: (res, id) => {
+    mutationFn: ({ id, guidanceRevision }: { id: string; guidanceRevision?: number }) =>
+      acknowledgePortalCase(id, tenantId, guidanceRevision),
+    onSuccess: (res, { id }) => {
       queryClient.setQueryData<PortalCaseDetail>([...key, "cases", "detail", id], (old) =>
         old ? { ...old, acknowledged_at: res.acknowledged_at } : old
       );
       queryClient.invalidateQueries({ queryKey: [...key, "overview"] });
+      queryClient.invalidateQueries({ queryKey: [...key, "action-plan"] });
+      queryClient.invalidateQueries({ queryKey: [...key, "report"] });
     },
   });
 }

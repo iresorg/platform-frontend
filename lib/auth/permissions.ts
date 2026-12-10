@@ -43,9 +43,7 @@ export type GuidePermissionKey =
   | "portal.assist"
   | "portal.incident.ack"
   | "portal.devices.enrol"
-  | "portal.compliance.read"
   | "portal.plan.complete"
-  | "portal.report.read"
   | "portal.user.manage";
 
 const ALL_STAFF: UserRole[] = ["tier1", "tier2", "admin"];
@@ -95,9 +93,7 @@ const GRANTED_TO: Record<GuidePermissionKey, UserRole[]> = {
   "portal.assist": ["admin"],
   "portal.incident.ack": [...BOTH_TENANT, "admin"],
   "portal.devices.enrol": [...TENANT_ADMIN, "admin"],
-  "portal.compliance.read": [...TENANT_ADMIN, "admin"],
-  "portal.plan.complete": TENANT_ADMIN,
-  "portal.report.read": [...TENANT_ADMIN, "admin"],
+  "portal.plan.complete": [...TENANT_ADMIN, "admin"],
   "portal.user.manage": [...TENANT_ADMIN, "admin"],
 };
 

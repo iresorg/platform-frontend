@@ -54,6 +54,7 @@ export type PortalTimelineEntry = Record<string, unknown>;
 export interface PortalCaseDetail extends PortalCaseListItem {
   timeline: PortalTimelineEntry[];
   resolved_at: string | null;
+  guidance_revision: number;
   acknowledged_at: string | null;
 }
 
@@ -74,4 +75,40 @@ export interface PortalAcknowledgeResponse {
   message: string;
   case_id: string;
   acknowledged_at: string;
+}
+
+export interface PortalActionItem {
+  id: string;
+  title: string;
+  customer_guidance: string;
+  guidance_revision: number;
+  acknowledged_at: string | null;
+}
+
+export interface PortalAssessment {
+  id: string;
+  name: string;
+  score: number;
+  passed: number;
+  failed: number;
+  not_applicable: number;
+  assessed_at: string | null;
+}
+
+export interface PortalAssessmentsPage {
+  count: number;
+  page: number;
+  page_size: number;
+  results: PortalAssessment[];
+}
+
+export type PortalReportType = "monthly" | "executive";
+
+export interface PortalReport {
+  report_type: PortalReportType;
+  period: string;
+  opened: number;
+  resolved: number;
+  actions_confirmed: number;
+  current_status: { status: PortalCaseStatus; count: number }[];
 }

@@ -43,7 +43,11 @@ export function FrameworkScore({
       </svg>
       <div className="flex min-w-0 flex-col gap-1">
         <p className="truncate font-heading font-bold">{name}</p>
-        {version && <p className="text-xs text-muted-foreground">v{version}{asOf ? ` · as of ${asOf}` : ""}</p>}
+        {(version || asOf) && (
+          <p className="text-xs text-muted-foreground">
+            {version ? `v${version}` : ""}{version && asOf ? " · " : ""}{asOf ? `Assessed ${asOf}` : ""}
+          </p>
+        )}
         <div className="mt-1 flex items-center gap-3 text-xs">
           <span className="text-tone-green-fg">{passed} passed</span>
           <span className="text-tone-red-fg">{failed} failed</span>

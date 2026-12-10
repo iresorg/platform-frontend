@@ -1,109 +1,96 @@
 "use client";
 
-import { RequirePermission } from "@/components/auth/require-permission";
-
 import { useState } from "react";
-import { FileBarChart, Loader2 } from "lucide-react";
-import { toast } from "sonner";
-import { useAuth } from "@/components/auth/auth-provider";
+import { FileBarChart } from "lucide-react";
+import { RequirePermission } from "@/components/auth/require-permission";
 import { EmptyState } from "@/components/shared/empty-state";
 import { FileDownload } from "@/components/shared/file-download";
-import { MockGate } from "@/components/shared/mock-gate";
 import { Button } from "@/components/ui/button";
-import { ColorBadge } from "@/components/ui/color-badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { REPORT_TYPE_LABEL, mockDownloadReport, useMockReportsQuery, useMockRequestReportMutation } from "@/lib/mocks/reports";
+import { CUSTOMER_STATUS_LABEL } from "@/lib/portal/format";
+import { usePortalReportQuery } from "@/lib/portal/queries";
+import type { PortalReportType } from "@/lib/portal/types";
 
-// Asks the security team for a report; it shows here as Requested until
-// they generate it.
-function RequestReport() {
-  const { user } = useAuth();
-  const request = useMockRequestReportMutation();
-  const [type, setType] = useState<"monthly" | "executive">("monthly");
-  const [period, setPeriod] = useState("");
+function ReportsContent() {
+  const currentMonth = new Date().toISOString().slice(0, 7);
+  const [period, setPeriod] = useState(currentMonth);
+  const [type, setType] = useState<PortalReportType>("monthly");
+  const validPeriod = /^\d{4}-(0[1-9]|1[0-2])$/.test(period) && period <= currentMonth;
+  const { data, isPending, isError, refetch } = usePortalReportQuery(type, validPeriod ? period : "");
+  const metrics = data ? [
+    { label: "Incidents opened", count: data.opened },
+    { label: "Incidents resolved", count: data.resolved },
+    { label: "Actions confirmed", count: data.actions_confirmed },
+  ] : [];
+  const statusCounts = data?.current_status ?? [];
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!user || !period.trim()) return;
-    try {
-      await request.mutateAsync({ type, period: period.trim(), requestedBy: user.email });
-      toast.success("Report requested. Your security team has been told.");
-      setPeriod("");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't request the report.");
-    }
+  async function downloadReport() {
+    if (!data) throw new Error("This report isn't ready to download yet.");
+    const rows = [
+      ["Period (UTC)", data.period], ["Report type", data.report_type], ["Metric", "Count"],
+      ...metrics.map(({ label, count }) => [label, count]),
+      ...statusCounts.map(({ status, count }) => ["Current incident status " + status, count]),
+    ];
+    return new Blob([rows.map((row) => row.join(",")).join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4 shadow-sm">
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="request-type">Report</Label>
-        <Select value={type} onValueChange={(v) => setType(v as "monthly" | "executive")}>
-          <SelectTrigger id="request-type" size="sm" className="w-36"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="monthly">Monthly</SelectItem>
-            <SelectItem value="executive">Executive</SelectItem>
-          </SelectContent>
-        </Select>
+    <div className="flex flex-col gap-4">
+      <div>
+        <h1 className="text-2xl">Reports</h1>
+        <p className="text-sm text-muted-foreground">Incident activity and confirmed actions for the selected month in UTC.</p>
       </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="request-period">Period</Label>
-        <Input id="request-period" value={period} onChange={(e) => setPeriod(e.target.value)} placeholder="November 2026" className="h-8 w-44" />
+      <div className="flex flex-wrap items-end gap-4 rounded-xl border border-border bg-card p-4">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="report-type">Report</Label>
+          <Select value={type} onValueChange={(value: string) => setType(value as PortalReportType)}>
+            <SelectTrigger id="report-type" className="w-36"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="monthly">Monthly</SelectItem>
+              <SelectItem value="executive">Executive</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="report-period">Month</Label>
+          <Input id="report-period" type="month" value={period} max={currentMonth} onChange={(event) => setPeriod(event.target.value)} />
+        </div>
+        {data && <FileDownload filename={data.report_type + "-" + data.period + ".csv"} fetchBlob={downloadReport} label="Download CSV" />}
       </div>
-      <Button size="sm" type="submit" disabled={!period.trim() || request.isPending}>
-        {request.isPending ? "Requesting..." : "Request a report"}
-      </Button>
-    </form>
+      {!validPeriod && <p className="text-sm text-muted-foreground">Choose a current or past month.</p>}
+      {validPeriod && isPending && <p role="status" className="text-sm text-muted-foreground">Loading report…</p>}
+      {isError && <EmptyState icon={FileBarChart} title="Couldn’t load the report" action={<Button variant="outline" onClick={() => void refetch()}>Try again</Button>} />}
+      {data && (
+        <>
+          <dl className="grid gap-3 sm:grid-cols-3">
+            {metrics.map(({ label, count }) => (
+              <div key={label} className="rounded-xl border border-border bg-card p-4">
+                <dt className="text-sm text-muted-foreground">{label}</dt>
+                <dd className="mt-1 text-2xl font-bold tabular-nums">{count}</dd>
+              </div>
+            ))}
+          </dl>
+          {statusCounts.length > 0 && (
+            <section className="rounded-xl border border-border bg-card p-4">
+              <h2 className="font-heading font-bold">Current status of incidents opened that month</h2>
+              <dl className="mt-3 flex flex-col divide-y divide-border">
+                {statusCounts.map(({ status, count }) => (
+                  <div key={status} className="flex justify-between gap-4 py-2 text-sm">
+                    <dt>{CUSTOMER_STATUS_LABEL[status]}</dt>
+                    <dd className="tabular-nums">{count}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 
 export default function PortalReportsPage() {
-  const { data: reports, isLoading } = useMockReportsQuery();
-
-  return (
-    <RequirePermission code="portal.report.read">
-    <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-2xl">Reports</h1>
-        <p className="text-sm text-muted-foreground">Monthly and executive summaries prepared by your security team.</p>
-      </div>
-
-      <MockGate>
-      <RequestReport />
-
-      {!isLoading && reports?.length === 0 ? (
-        <section className="rounded-xl border border-border bg-card shadow-sm">
-          <EmptyState icon={FileBarChart} title="No reports yet" description="Your first report will appear here once it's ready." />
-        </section>
-      ) : (
-        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-          <div className="flex flex-col divide-y divide-border">
-            {reports?.map((r) => (
-              <div key={r.id} className="flex items-center justify-between gap-3 px-5 py-4">
-                <div>
-                  <p className="text-sm font-medium">{REPORT_TYPE_LABEL[r.type]} report — {r.period}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {r.generated_at ? new Date(r.generated_at).toLocaleDateString(undefined, { dateStyle: "medium" }) : r.status === "requested" ? "Waiting for your security team" : "Preparing..."}
-                  </p>
-                </div>
-                {r.status === "ready" ? (
-                  <FileDownload filename={`${r.type}-${r.period.replace(/\s+/g, "-")}.txt`} fetchBlob={() => mockDownloadReport(r)} />
-                ) : r.status === "requested" ? (
-                  <ColorBadge tone="blue" variant="outline">Requested</ColorBadge>
-                ) : (
-                  <ColorBadge tone="amber">
-                    <Loader2 className="mr-1 size-3 animate-spin" aria-hidden="true" /> Preparing
-                  </ColorBadge>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-      </MockGate>
-    </div>
-    </RequirePermission>
-  );
+  return <RequirePermission code="reports.view"><ReportsContent /></RequirePermission>;
 }

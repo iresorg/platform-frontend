@@ -5,11 +5,13 @@ import {
   createCustomerUser,
   disableCustomerUser,
   fetchCustomer,
+  fetchCustomerAIAnalysisAccess,
   fetchCustomerEndpoints,
   fetchCustomerOnboarding,
   fetchCustomerUsers,
   fetchCustomers,
   onboardCustomer,
+  updateCustomerAIAnalysisAccess,
 } from "@/lib/customers/api";
 import { resendInvite } from "@/lib/auth/invite-api";
 import type { AdminCreateUserPayload, AdminCustomerOnboardPayload } from "@/lib/customers/types";
@@ -17,6 +19,7 @@ import type { AdminCreateUserPayload, AdminCustomerOnboardPayload } from "@/lib/
 export const customerKeys = {
   list: ["customers"] as const,
   detail: (id: string) => ["customers", id] as const,
+  aiAnalysisAccess: (id: string) => ["customers", id, "ai-analysis-access"] as const,
   endpoints: (id: string) => ["customers", id, "endpoints"] as const,
   onboarding: (id: string) => ["customers", id, "onboarding"] as const,
   users: (id: string) => ["customers", id, "users"] as const,
@@ -32,6 +35,22 @@ export function useCustomerQuery(id: string | undefined) {
     queryFn: () => fetchCustomer(id as string),
     enabled: Boolean(id),
     retry: false,
+  });
+}
+
+export function useCustomerAIAnalysisAccessQuery(customerId: string) {
+  return useQuery({
+    queryKey: customerKeys.aiAnalysisAccess(customerId),
+    queryFn: () => fetchCustomerAIAnalysisAccess(customerId),
+    retry: false,
+  });
+}
+
+export function useUpdateCustomerAIAnalysisAccessMutation(customerId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (enabled: boolean) => updateCustomerAIAnalysisAccess(customerId, enabled),
+    onSuccess: (access) => queryClient.setQueryData(customerKeys.aiAnalysisAccess(customerId), access),
   });
 }
 

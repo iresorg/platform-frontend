@@ -5,6 +5,7 @@ import { RequirePermission } from "@/components/auth/require-permission";
 import { use } from "react";
 import Link from "next/link";
 import { ArrowLeft, Laptop, MonitorCheck, ShieldAlert } from "lucide-react";
+import { AIAnalysisAccessCard } from "@/components/customers/ai-analysis-access-card";
 import { PortalUsersManager } from "@/components/customers/portal-users-manager";
 import { ClientContacts } from "@/components/workspace/client-contacts";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -169,6 +170,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
         </section>
       ) : null}
 
+      {customer && canManage && <AIAnalysisAccessCard customerId={id} />}
       <OnboardingCard customerId={id} />
       <EndpointsCard customerId={id} />
       <ContactsCard customerId={id} />

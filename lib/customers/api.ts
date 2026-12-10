@@ -9,6 +9,7 @@ import type {
   AdminCustomerOnboardResult,
   AdminCustomerOnboarding,
   AdminCustomerUser,
+  CustomerAIAnalysisAccess,
   DisableUserResponse,
 } from "@/lib/customers/types";
 
@@ -22,6 +23,21 @@ export async function fetchCustomers(): Promise<AdminCustomerList[]> {
 
 export async function fetchCustomer(id: string): Promise<AdminCustomerDetail> {
   return apiRequest<AdminCustomerDetail>(`/api/v1/admin/customers/${id}`);
+}
+
+function aiAnalysisAccessPath(customerId: string) {
+  return `/api/v1/admin/customers/${encodeURIComponent(customerId)}/ai-analysis/`;
+}
+
+export function fetchCustomerAIAnalysisAccess(customerId: string): Promise<CustomerAIAnalysisAccess> {
+  return apiRequest<CustomerAIAnalysisAccess>(aiAnalysisAccessPath(customerId));
+}
+
+export function updateCustomerAIAnalysisAccess(customerId: string, enabled: boolean): Promise<CustomerAIAnalysisAccess> {
+  return apiRequest<CustomerAIAnalysisAccess>(aiAnalysisAccessPath(customerId), {
+    method: "PUT",
+    body: JSON.stringify({ enabled }),
+  });
 }
 
 export async function fetchCustomerEndpoints(id: string): Promise<AdminCustomerEndpoint[]> {

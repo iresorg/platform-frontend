@@ -67,6 +67,10 @@ export interface AdminCustomerUser {
   invited_date: string | null;
 }
 
+export interface CustomerAIAnalysisAccess {
+  enabled: boolean;
+}
+
 export interface AdminCreateUserPayload {
   name: string;
   email: string;

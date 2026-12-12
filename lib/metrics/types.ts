@@ -23,6 +23,7 @@ export interface MetricsOverview {
   endpoints?: { active: number; total: number };
   // iRES AI drafts waiting for review, with ?customer_id=; null when no
   // single authorised tenant can be chosen.
+  ai_pending_breakdown?:{analyses:number,scans:number,reports:number}|null;
   ai_pending?: number | null;
 }
 

@@ -52,6 +52,7 @@ export type PortalTimelineEntry = Record<string, unknown>;
 
 // GET /portal/cases/:id (CustomerCaseDetail).
 export interface PortalCaseDetail extends PortalCaseListItem {
+  ires_ai_guidance?:import("@/lib/security").Review|null;
   timeline: PortalTimelineEntry[];
   resolved_at: string | null;
   guidance_revision: number;

@@ -19,6 +19,7 @@ export default function OverviewPage() {
   // ai_pending is per client, so it needs the active tenant; the backend
   // returns null when it can't pick a single authorised one.
   const { data: tenantMetrics } = useMetricsOverviewQuery(user?.customer_id);
+  const counts=tenantMetrics?.ai_pending_breakdown;
   const aiPending = tenantMetrics?.ai_pending;
 
   const tiles: {
@@ -44,7 +45,7 @@ export default function OverviewPage() {
       icon: Sparkles,
       tint: "bg-tone-blue-bg text-tone-blue-fg",
       href: "/ai-review",
-      note: user?.tenant_name ? `Drafts waiting for review · ${user.tenant_name}` : "Pick a client to see this",
+      note: counts ? [counts.analyses+" analyses",counts.scans+" scans",counts.reports+" reports"].join(" · ") : user?.tenant_name ? `Drafts waiting for review · ${user.tenant_name}` : "Pick a client to see this",
     });
   }
 

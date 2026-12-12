@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, RotateCcw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
-import { AiProgress } from "@/components/ai/ai-progress";
+
 import { Button } from "@/components/ui/button";
 import { ColorBadge, type BadgeTone } from "@/components/ui/color-badge";
 import { useCanAct } from "@/hooks/use-can";
@@ -61,7 +61,11 @@ export function AiAnalysisPanel({
   const keyRef = useRef<string | null>(null);
   const noun = subjectType;
 
-  const latest = submitted && (!analysis || analysis.id === submitted.id || Date.parse(submitted.created_at) > Date.parse(analysis.created_at)) ? submitted : analysis;
+  const latest =
+    submitted &&
+    (!analysis || analysis.id === submitted.id || Date.parse(submitted.created_at) > Date.parse(analysis.created_at))
+      ? submitted
+      : analysis;
   const active = Boolean(latest && ANALYSIS_ACTIVE.includes(latest.status));
   const { data: polled } = useAnalysisJobQuery(latest?.id, active);
   const job = polled && polled.id === latest?.id ? polled : latest;
@@ -80,14 +84,20 @@ export function AiAnalysisPanel({
           if (err instanceof ApiError && err.status >= 400 && err.status < 500) keyRef.current = null;
           toast.error(submissionError(err, noun));
         },
-      }
+      },
     );
   }
 
   const canAnalyse = canAct("ai.analyse");
   const analyseButton = (label: string, Icon: React.ElementType) =>
     canAnalyse && (
-      <Button size="sm" variant={label === "Analyse" ? "default" : "outline"} className="w-fit" onClick={analyse} disabled={request.isPending}>
+      <Button
+        size="sm"
+        variant={label === "Analyse" ? "default" : "outline"}
+        className="w-fit"
+        onClick={analyse}
+        disabled={request.isPending}
+      >
         <Icon aria-hidden="true" />
         {request.isPending ? "Starting..." : label}
       </Button>
@@ -104,7 +114,14 @@ export function AiAnalysisPanel({
   }
 
   if (ANALYSIS_ACTIVE.includes(job.status)) {
-    return <AiProgress kind="analyse" startedAt={job.created_at} subject={`this ${noun}`} />;
+    return (
+      <div role="status" className="grid gap-2 text-sm">
+        <span>
+          {job.progress?.stage || job.status} {job.progress?.percent !== undefined && job.progress.percent + "%"}
+        </span>
+        <progress className="w-full" max="100" value={job.progress?.percent} />
+      </div>
+    );
   }
 
   const ended = END_STATE[job.status];
@@ -127,8 +144,18 @@ export function AiAnalysisPanel({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        {outcome && <ColorBadge tone={outcome.tone} variant="outline">{outcome.label}</ColorBadge>}
-        <span>Updated {new Date(job.updated_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</span>
+        {outcome && (
+          <ColorBadge tone={outcome.tone} variant="outline">
+            {outcome.label}
+          </ColorBadge>
+        )}
+        <span>
+          {job.threshold_crossed ? "Threshold crossed · Triaged" : "Updated"}{" "}
+          {new Date(job.generated_at || job.updated_at).toLocaleString(undefined, {
+            dateStyle: "medium",
+            timeStyle: "short",
+          })}
+        </span>
       </div>
       {job.summary ? (
         // Generated text, rendered as plain text.
@@ -136,7 +163,7 @@ export function AiAnalysisPanel({
       ) : (
         <p className="text-sm text-muted-foreground">No summary text.</p>
       )}
-      {job.status === "pending_review" && (
+      {(job.status === "pending_review" || job.status === "approved") && (
         <Link href={`/ai-review?draft=${job.id}`} className="w-fit text-sm font-medium text-primary hover:underline">
           {canAct("ai.review") || canAct("ai.publish") ? "Review in iRES AI" : "Open in iRES AI"}
         </Link>

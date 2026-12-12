@@ -1,10 +1,4 @@
-// iRES AI analysis — live as of 23 Nov 2026 (see the "AI analysis frontend
-// integration" doc). Every route takes X-Tenant-ID; analyse also takes an
-// Idempotency-Key. Scans, worker status and Investigate from the earlier
-// 2 Nov doc have no backend yet; their shapes are at the bottom and
-// lib/mocks/ai.ts serves them.
-
-export type AnalysisSubjectType = "alert" | "case";
+export type AnalysisSubjectType = "alert" | "case" | "finding" | "scan";
 
 export type AnalysisStatus =
   | "queued"
@@ -26,6 +20,9 @@ export interface AnalysisJob {
   subject_type: AnalysisSubjectType;
   subject_id: string;
   status: AnalysisStatus;
+  progress?: {stage:string,percent:number};
+  threshold_crossed?: boolean;
+  generated_at?:string|null;
   summary: string;
   failure_code: string;
   created_at: string;
@@ -41,7 +38,7 @@ export interface AnalysisDraft extends AnalysisJob {
 export interface AnalysisDraftDetail extends AnalysisDraft {
   // What the AI first wrote; summary is the editable copy. The spec leaves
   // its shape open, the integration doc reads .summary from it.
-  original_draft: { summary?: string } | null;
+  original_draft: { summary?: string, findings?:unknown[] } | null;
   // Case drafts only: the portal case's guidance today, and its revision.
   current_guidance: string | null;
   guidance_revision: number | null;
@@ -56,6 +53,7 @@ export interface Paginated<T> {
 }
 
 export interface ApproveDraftPayload {
+  publication?: import('@/lib/security').Publication;
   revision: number;
   // Case drafts: the full replacement guidance for the portal case.
   guidance_revision?: number;

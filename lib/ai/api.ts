@@ -16,7 +16,7 @@ export function tenantHeaders(): Record<string, string> {
   return tenantId ? { "X-Tenant-ID": tenantId } : {};
 }
 
-const subjectPath = (type: AnalysisSubjectType) => (type === "alert" ? "alerts" : "cases");
+const subjectPath = (type: AnalysisSubjectType) => (type === "alert" ? "alerts" : type==="finding"?"findings":"cases");
 
 // The same key must be sent again when retrying the same submission.
 export function requestAnalysis(type: AnalysisSubjectType, id: string, idempotencyKey: string): Promise<AnalysisJob> {

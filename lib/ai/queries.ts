@@ -32,6 +32,7 @@ function useTenantId() {
 
 // The alert or case detail carries the latest job in ai_analysis.
 function refreshSubject(queryClient: QueryClient, type: AnalysisSubjectType, id: string) {
+  if(type==="finding" || type==="scan"){void queryClient.invalidateQueries({queryKey:["security"]}); return}
   void queryClient.invalidateQueries({ queryKey: type === "alert" ? alertKeys.detail(id) : incidentKeys.detail(id) });
 }
 
@@ -59,7 +60,7 @@ export function useDraftsQuery(page: number) {
   const tenant = useTenantId();
   return useQuery({
     queryKey: aiKeys.drafts(tenant, page),
-    queryFn: () => fetchDrafts(page),
+    queryFn: () => fetchDrafts(page), refetchInterval:15000,
     enabled: Boolean(tenant),
     retry: false,
   });
@@ -82,6 +83,7 @@ function useAfterDecision() {
   return (draft: { subject_type: AnalysisSubjectType; subject_id: string }) => {
     void queryClient.invalidateQueries({ queryKey: aiKeys.all });
     void queryClient.invalidateQueries({ queryKey: ["metrics", "overview"] });
+    void queryClient.invalidateQueries({queryKey:["security"]});
     refreshSubject(queryClient, draft.subject_type, draft.subject_id);
   };
 }

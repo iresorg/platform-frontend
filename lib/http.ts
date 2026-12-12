@@ -136,5 +136,6 @@ async function send<T>(
   }
 
   if (res.status === 204) return undefined as T;
+  if (res.headers.get("Content-Disposition")?.includes("attachment") || /text\/csv|officedocument/.test(res.headers.get("Content-Type") ?? "")) return res.blob() as Promise<T>;
   return res.json() as Promise<T>;
 }

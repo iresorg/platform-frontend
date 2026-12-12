@@ -1,77 +1,91 @@
 "use client";
+import { useState } from "react";
+import { useSecurity, type Update, type Exposure, type Page } from "@/lib/security";
+import { Pager, card } from "@/components/ai/report-center";
+import { ReviewContent } from "@/components/ai/review-content";
+import { Posture, Trend, Severity } from "@/components/exposure/charts";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-import { ShieldCheck } from "lucide-react";
-import { MockGate } from "@/components/shared/mock-gate";
-import { EmptyState } from "@/components/shared/empty-state";
-import { ColorBadge } from "@/components/ui/color-badge";
-import { useMockVisible } from "@/hooks/use-mock-visible";
-import { useNow } from "@/hooks/use-now";
-import { usePortalVulnerabilityPostureQuery } from "@/lib/portal/queries";
-import { useMockFindingsQuery, toPortalFinding } from "@/lib/mocks/findings";
-
-export default function PortalVulnerabilitiesPage() {
-  const mockVisible = useMockVisible();
-  const { data: posture, isLoading: postureLoading, isError: postureError } = usePortalVulnerabilityPostureQuery();
-  const postureTotal = posture ? posture.total ?? posture.Critical + posture.High + posture.Medium + posture.Low : undefined;
-  const { data: findings, isLoading } = useMockFindingsQuery();
-  const now = useNow(60_000);
-  const items = (findings ?? []).map(toPortalFinding);
-  const dueThisWeek = items.filter((i) => new Date(i.due_by).getTime() - now.getTime() < 7 * 86_400_000).length;
-
+export default function YourExposure() {
+  const [page, setPage] = useState(1);
+  const [id, select] = useState("");
+  const summary = useSecurity<Exposure>("portal/vulnerabilities/summary/");
+  const list = useSecurity<Page<Update>>("portal/findings/?page=" + page);
+  const detail = useSecurity<Update>(id ? "portal/findings/" + id + "/" : "");
+  const data = summary.data;
+  if (summary.isError || list.isError) return <p role="alert">Couldn’t load your exposure.</p>;
+  if (!data) return <p>Loading device updates…</p>;
   return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-2xl">Vulnerabilities</h1>
-        <p className="text-sm text-muted-foreground">
-          {postureTotal !== undefined
-            ? `${postureTotal} known vulnerabilit${postureTotal === 1 ? "y" : "ies"} across your devices`
-            : !mockVisible
-            ? "Your devices' known vulnerabilities"
-            : isLoading
-              ? "Loading..."
-              : `${items.length} issue${items.length === 1 ? "" : "s"} to fix, ${dueThisWeek} due this week`}
-        </p>
-      </div>
-
-      {/* Live: counts by severity for this organization's devices. */}
-      <section aria-label="Vulnerabilities by severity" className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border shadow-sm sm:grid-cols-4">
-        {(["Critical", "High", "Medium", "Low"] as const).map((level) => (
-          <div key={level} className="bg-card px-5 py-4">
-            <p className="text-2xl font-bold tabular-nums">{postureLoading ? "…" : posture?.[level] ?? "—"}</p>
-            <p className="text-xs text-muted-foreground">{level}</p>
+    <div className="space-y-5">
+      <h1 className="text-2xl">Your exposure</h1>
+      <section className={card + " flex flex-wrap items-center gap-6"}>
+        <Posture value={data.posture} />
+        <div>
+          <strong className="block text-xl">{data.devices}</strong>Devices needing updates
+        </div>
+        {data.bands.map((b) => (
+          <div key={b.band}>
+            <strong className="block text-xl">{b.count}</strong>
+            {{ "7d": "7 days", "30d": "30 days", next: "Next update cycle" }[b.band] ?? "Under review"}
           </div>
         ))}
       </section>
-      {postureError && <p className="text-sm text-muted-foreground">Couldn&rsquo;t load the counts right now.</p>}
-
-      <h2 className="mt-2 text-sm font-bold tracking-wide text-muted-foreground uppercase">What to fix</h2>
-      <MockGate>
-
-      {!isLoading && items.length === 0 ? (
-        <section className="rounded-xl border border-border bg-card shadow-sm">
-          <EmptyState icon={ShieldCheck} title="Nothing to fix right now" description="We'll let you know as soon as something needs your attention." />
-        </section>
-      ) : (
-        <div className="flex flex-col gap-3">
-          {items.map((i) => (
-            <div key={i.id} className="flex items-start justify-between gap-4 rounded-xl border border-border bg-card p-4 shadow-sm">
-              <div className="min-w-0">
-                <p className="text-sm font-medium">{i.plain_title}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{i.device_display_name}</p>
-              </div>
-              <div className="flex shrink-0 flex-col items-end gap-1">
-                <ColorBadge tone={i.priority_label.includes("immediately") ? "red" : i.priority_label.includes("week") ? "orange" : "slate"} variant="outline">
-                  {i.priority_label}
-                </ColorBadge>
-                <span className="text-xs text-muted-foreground">
-                  Due {new Date(i.due_by).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
-                </span>
-              </div>
-            </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className={card}>
+          <h2 className="mb-3 font-semibold">Fix these first</h2>
+          {!data.open && <p>No updates outstanding.</p>}
+          {data.fix_first.map((row) => (
+            <button
+              key={row.id}
+              className="block w-full border-t py-3 text-left text-sm hover:text-primary"
+              onClick={() => select(row.id)}
+            >
+              Update {row.package || "software"} on <strong>{row.device}</strong>
+              {row.deadline && " by " + row.deadline.slice(0, 10)}
+            </button>
           ))}
-        </div>
-      )}
-      </MockGate>
+        </section>
+        <Trend data={data} portal />
+      </div>
+      <section className={card}>
+        <h2 className="mb-3 font-semibold">Device updates</h2>
+        {list.data?.results.map((row) => (
+          <button
+            key={row.id}
+            className="flex w-full flex-wrap items-center justify-between gap-3 border-t py-3 text-left text-sm"
+            onClick={() => select(row.id)}
+          >
+            <span>
+              {row.device} · {row.package} {row.version}
+            </span>
+            <Severity value={row.severity} />
+            <span>{row.deadline?.slice(0, 10) ?? "Under review"}</span>
+          </button>
+        ))}
+        <Pager page={page} setPage={setPage} data={list.data} />
+      </section>
+      <Dialog open={!!id} onOpenChange={(open) => !open && select("")}>
+        <DialogContent className="max-h-[85vh] overflow-auto">
+          <DialogHeader>
+            <DialogTitle>
+              {detail.data?.device} · {detail.data?.package}
+            </DialogTitle>
+          </DialogHeader>
+          {detail.isError ? (
+            "Couldn’t load this update."
+          ) : detail.data ? (
+            <>
+              <p>
+                {detail.data.cve} · {detail.data.severity}
+              </p>
+              <p className="text-sm">{detail.data.description}</p>
+              {detail.data.ires_ai_guidance && <ReviewContent review={detail.data.ires_ai_guidance} />}
+            </>
+          ) : (
+            "Loading…"
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

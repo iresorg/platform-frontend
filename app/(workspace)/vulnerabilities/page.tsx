@@ -1,149 +1,343 @@
 "use client";
-
-import { useState } from "react";
-import { toast } from "sonner";
-import { ShieldAlert } from "lucide-react";
-import { Can } from "@/components/auth/can";
-import { DataTable, type DataTableColumn } from "@/components/shared/data-table";
-import { DeadlineBadge, RiskBadge } from "@/components/shared/risk-badge";
+import { Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useAuth } from "@/components/auth/auth-provider";
+import { useSecurity, type Page, type Finding, type Exposure, download } from "@/lib/security";
+import { useNow } from "@/hooks/use-now";
+import { card, field, Pager } from "@/components/ai/report-center";
 import { Button } from "@/components/ui/button";
-import { ColorBadge } from "@/components/ui/color-badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useMockAssetsQuery } from "@/lib/mocks/assets";
-import { useMockFindingsQuery, useMockRescanMutation, type MockFinding } from "@/lib/mocks/findings";
+import { Posture, Charts, Severity, levels } from "@/components/exposure/charts";
+import { Detail } from "@/components/exposure/detail";
 
-const ASSET_TYPE: Record<string, string> = {
-  workstation: "Workstation",
-  server: "Server",
-  network_device: "Network device",
-  cloud_resource: "Cloud resource",
+type Group = {
+  count: number;
+  assets: number;
+  risk: number | null;
+  cve: string;
+  package: string;
+  version: string;
+  asset__hostname: string;
+  asset__agent_id: string;
+  asset__last_sync: string;
+} & Record<string, number | string | null>;
+const options = {
+  view: ["finding", "cve", "asset", "package"],
+  severity: levels,
+  band: ["7d", "30d", "next", "pending"],
+  source: ["wazuh", "scan"],
+  status: ["open", "fixed", "accepted", "agent_removed"],
 };
-
-function ScoreDrawer({ finding, onClose }: { finding: MockFinding | null; onClose: () => void }) {
-  const rescan = useMockRescanMutation();
-  const { data: assets } = useMockAssetsQuery();
-  const asset = finding ? assets?.find((a) => a.hostname === finding.asset.name) : undefined;
-  const target = finding ? `${finding.cve ?? "this finding"} on ${finding.asset.name}` : "";
+function ExposurePage() {
+  const query = useSearchParams();
+  const router = useRouter();
+  const { user } = useAuth();
+  const now = useNow(60000).getTime();
+  const params = new URLSearchParams(query);
+  const id = params.get("id") || "";
+  params.delete("id");
+  const scope = new URLSearchParams();
+  for (const key of ["branch", "agent_id", "customer_id", "tenant"])
+    if (params.get(key)) scope.set(key, params.get(key)!);
+  const global = params.get("tenant") === "all" && user?.role === "admin";
+  const summary = useSecurity<Exposure>("vulnerabilities/summary/?" + scope);
+  const list = useSecurity<Page<Finding | Group>>("findings/?" + params);
+  const grouped = (params.get("view") || "finding") !== "finding";
+  const data = summary.data;
+  function set(changes: Record<string, string>) {
+    const next = new URLSearchParams(query);
+    if (!("id" in changes)) next.delete("page");
+    for (const [key, value] of Object.entries(changes))
+      if (value) next.set(key, value);
+      else next.delete(key);
+    router.replace("?" + next.toString(), { scroll: false });
+  }
+  const recent = (days: number) => new Date(now - days * 86400000).toISOString();
+  const tiles: [string, number | string, Record<string, string>][] = data
+    ? [
+        ["Open", data.open, {}],
+        ["Due ≤ 7 days", data.due, { due: "7" }],
+        ["Overdue", data.overdue, { overdue: "true" }],
+        ["On KEV", data.kev, { kev: "true" }],
+        ["Fixed · 30 days", data.fixed, { status: "fixed", fixed_since: recent(30) }],
+        ["Mean time to fix", data.mttr === null ? "—" : data.mttr + "d", { status: "fixed", fixed_since: recent(30) }],
+      ]
+    : [];
   return (
-    <Dialog open={Boolean(finding)} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-lg">
-        {finding && (
-          <>
-            <DialogHeader>
-              <DialogTitle>{finding.title}</DialogTitle>
-              <DialogDescription>{finding.asset.name} · {finding.tenant_name}{finding.cve ? ` · ${finding.cve}` : ""}</DialogDescription>
-            </DialogHeader>
-            <div className="flex flex-col gap-2 text-sm">
-              <p className="mb-1 text-xs font-bold tracking-wide text-muted-foreground uppercase">Asset</p>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-md border border-border px-3 py-2">
-                <span className="text-muted-foreground">Name</span>
-                <span className="font-mono text-xs font-medium">{finding.asset.name}</span>
-                {asset && (
-                  <>
-                    <span className="text-muted-foreground">Type</span>
-                    <span>{ASSET_TYPE[asset.type] ?? asset.type}</span>
-                    <span className="text-muted-foreground">Operating system</span>
-                    <span>{asset.os}</span>
-                    <span className="text-muted-foreground">IP address</span>
-                    <span className="font-mono text-xs">{asset.ip}</span>
-                    <span className="text-muted-foreground">Criticality</span>
-                    <span className="capitalize">{asset.criticality}</span>
-                  </>
-                )}
-                <span className="text-muted-foreground">Organization</span>
-                <span>{finding.tenant_name}</span>
-              </div>
-              <p className="mt-2 mb-1 text-xs font-bold tracking-wide text-muted-foreground uppercase">Why this score</p>
-              {[
-                ["CVSS", finding.cvss],
-                ["EPSS (exploit probability)", `${Math.round(finding.epss * 100)}%`],
-                ["Known Exploited (CISA KEV)", finding.kev ? "Yes" : "No"],
-                ["Threat intel context", finding.intel_context ?? "None"],
-              ].map(([label, value]) => (
-                <div key={label as string} className="flex justify-between rounded-md border border-border px-3 py-1.5">
-                  <span className="text-muted-foreground">{label}</span>
-                  <span className="font-medium">{String(value)}</span>
-                </div>
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl">Vulnerabilities</h1>
+        <Button
+          variant="outline"
+          onClick={() => download("findings/export/?" + params, "findings.csv", global ? undefined : user?.customer_id)}
+        >
+          Export CSV
+        </Button>
+      </header>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        {user?.role === "admin" && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => set({ tenant: global ? "" : "all", customer_id: "", branch: "", agent_id: "" })}
+          >
+            {global ? "Return to selected client" : "All tenants"}
+          </Button>
+        )}
+        <strong>
+          {global
+            ? data?.exposure_map.find((x) => x.tenant_id === params.get("customer_id"))?.tenant__name || "All tenants"
+            : user?.tenant_name}
+        </strong>
+        {["branch", "agent_id"].map((k) => (
+          <select
+            key={k}
+            className={field}
+            aria-label={k}
+            value={params.get(k) || ""}
+            onChange={(e) =>
+              set(k === "branch" ? { branch: e.target.value, agent_id: "" } : { agent_id: e.target.value })
+            }
+          >
+            <option value="">{k === "branch" ? "All branches" : "All agents"}</option>
+            {Array.from(
+              new Set([
+                params.get(k),
+                ...(data?.exposure_map ?? []).map((x) => (k === "branch" ? x.asset__branch : x.asset__agent_id)),
+              ]),
+            )
+              .filter(Boolean)
+              .map((v) => (
+                <option key={v} value={v!}>
+                  {v}
+                </option>
               ))}
-              <div className="mt-1 flex items-center justify-between rounded-md bg-muted/50 px-3 py-2">
-                <span className="font-bold">Final risk score</span>
-                <RiskBadge score={finding.risk_score} band={finding.deadline_band} />
-              </div>
+          </select>
+        ))}
+      </div>
+      {summary.isError ? (
+        <p role="alert">Couldn’t load exposure for this scope.</p>
+      ) : data ? (
+        <>
+          <section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4 xl:grid-cols-8">
+            <div className="col-span-2 bg-card p-4">
+              <Posture value={data.posture} />
             </div>
-            <Can code="finding.rescan">
-              <Button
-                size="sm"
-                variant="outline"
-                className="w-fit"
-                disabled={rescan.isPending || finding.status === "rescan_pending"}
+            {tiles.map(([name, value, change]) => (
+              <button
+                key={name}
+                className="bg-card p-4 text-left hover:bg-muted"
                 onClick={() =>
-                  rescan.mutate(
-                    { id: finding.id, asset: finding.asset.name, cve: finding.cve },
-                    { onSuccess: () => toast.success(`Rescan of ${target} requested.`) }
-                  )
+                  set({ status: "open", view: "finding", due: "", overdue: "", kev: "", fixed_since: "", ...change })
                 }
               >
-                {finding.status === "rescan_pending" ? "Rescan pending" : rescan.isPending ? "Requesting..." : `Request rescan of ${target}`}
-              </Button>
-            </Can>
-          </>
+                <span className="block text-xl font-semibold">{value}</span>
+                <span className="text-xs text-muted-foreground">{name}</span>
+              </button>
+            ))}
+          </section>
+          <Charts data={data} set={set} />
+          {global && (
+            <section className={card}>
+              <h2 className="mb-3 font-semibold">Exposure by client and branch</h2>
+              <div className="flex flex-wrap gap-1">
+                {data.exposure_map.map((r) => (
+                  <button
+                    className={
+                      "min-w-36 rounded p-3 text-left text-xs " +
+                      (r.urgent
+                        ? "bg-tone-red-bg text-tone-red-fg"
+                        : r.soon
+                          ? "bg-tone-amber-bg text-tone-amber-fg"
+                          : "bg-muted")
+                    }
+                    key={r.tenant_id + r.asset__agent_id}
+                    style={{ flexGrow: r.count }}
+                    onClick={() =>
+                      set({
+                        customer_id: r.tenant_id,
+                        branch: r.asset__branch || "",
+                        agent_id: r.asset__agent_id || "",
+                      })
+                    }
+                  >
+                    {r.tenant__name} · {r.asset__branch}
+                    <br />
+                    {r.asset__hostname} · {r.count}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+        </>
+      ) : (
+        <p>Loading exposure…</p>
+      )}
+      <section className={card + " space-y-4"}>
+        <div className="flex flex-wrap gap-2">
+          {Object.entries(options).map(([key, choices]) => (
+            <select
+              key={key}
+              className={field + " capitalize"}
+              aria-label={key}
+              value={params.get(key) || ""}
+              onChange={(e) => set({ [key]: e.target.value })}
+            >
+              {key !== "view" && <option value="">{key}</option>}
+              {choices.map((v) => (
+                <option key={v} value={v}>
+                  {key === "view" ? (v === "cve" ? "CVEs" : v + "s") : v}
+                </option>
+              ))}
+            </select>
+          ))}
+          {["kev", "overdue", "new_since"].map((k) => (
+            <Button
+              size="sm"
+              key={k}
+              variant={params.has(k) ? "default" : "outline"}
+              onClick={() => set({ [k]: params.has(k) ? "" : k === "new_since" ? recent(7) : "true" })}
+            >
+              {k === "kev" ? "KEV" : k === "overdue" ? "Overdue" : "New 7d"}
+            </Button>
+          ))}
+          <form
+            key={params.get("q") + ":" + params.get("os")}
+            className="flex flex-wrap gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const values = new FormData(e.currentTarget);
+              set({ q: String(values.get("q")), os: String(values.get("os")) });
+            }}
+          >
+            <input
+              className={field}
+              placeholder="CVE, package or device"
+              name="q"
+              defaultValue={params.get("q") || ""}
+            />
+            <input className={field + " w-28"} placeholder="OS" name="os" defaultValue={params.get("os") || ""} />
+            <Button size="sm">Search</Button>
+          </form>
+          <Button size="sm" variant="ghost" onClick={() => router.replace("/vulnerabilities")}>
+            Clear
+          </Button>
+        </div>
+        {list.isError ? (
+          <p role="alert">Couldn’t load findings.</p>
+        ) : list.isLoading ? (
+          <p>Loading findings…</p>
+        ) : !list.data?.count ? (
+          <p>No matching findings.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="text-xs text-muted-foreground">
+                  {(grouped
+                    ? ["Group", "Findings", "Devices", "Highest risk", "Severity"]
+                    : ["Risk", "Finding", "Device · branch", "Package", "Severity", "KEV", "Deadline", "Status"]
+                  ).map((t) => (
+                    <th className="p-2" key={t}>
+                      {t}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {grouped
+                  ? (list.data.results as Group[]).map((g, i) => (
+                      <tr key={i} className="border-t">
+                        <td className="p-2">
+                          <button
+                            className="text-primary"
+                            onClick={() =>
+                              set({
+                                view: "finding",
+                                q: g.cve || g.package || "",
+                                agent_id: g.asset__agent_id || params.get("agent_id") || "",
+                              })
+                            }
+                          >
+                            {g.cve || g.asset__hostname || g.package || "Unmatched"} {g.version}
+                          </button>
+                          <div className="text-xs">{g.asset__last_sync?.slice(0, 16)}</div>
+                        </td>
+                        <td>{g.count}</td>
+                        <td>{g.assets}</td>
+                        <td>{g.risk ?? "Pending"}</td>
+                        <td>
+                          {levels.map((s) =>
+                            g[s] ? (
+                              <span className="mr-2" key={s}>
+                                <Severity value={s} /> {g[s]}
+                              </span>
+                            ) : null,
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  : (list.data.results as Finding[]).map((f) => {
+                      const hours = f.deadline ? Math.ceil((Date.parse(f.deadline) - now) / 3600000) : null;
+                      return (
+                        <tr key={f.id} className="border-t hover:bg-muted/40">
+                          <td className="p-2 font-semibold">
+                            {f.risk_score ?? "Score pending"} {f.band}
+                          </td>
+                          <td className="p-2">
+                            <button className="text-left font-medium text-primary" onClick={() => set({ id: f.id })}>
+                              {f.cve || f.title}
+                            </button>
+                            <div className="flex flex-wrap gap-1">
+                              {f.sources.map((s) => (
+                                <span className="rounded bg-muted px-1 text-xs" key={s}>
+                                  {s === "scan" ? "iRES AI scan" : "Wazuh agent"}
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                          <td className="p-2">
+                            {f.device || "Review asset match"}
+                            <p className="text-xs text-muted-foreground">{f.asset?.branch}</p>
+                          </td>
+                          <td className="p-2">
+                            {f.package} {f.version}
+                          </td>
+                          <td>
+                            <Severity value={f.severity} />
+                          </td>
+                          <td>{f.kev ? "Yes" : "—"}</td>
+                          <td className="whitespace-nowrap">
+                            {hours === null
+                              ? "Pending"
+                              : f.status !== "open"
+                                ? f.deadline?.slice(0, 10)
+                                : hours <= 0
+                                  ? "Overdue"
+                                  : hours < 48
+                                    ? hours + "h"
+                                    : Math.ceil(hours / 24) + "d"}
+                          </td>
+                          <td className="capitalize">
+                            {f.status}{" "}
+                            {f.reopened ? "· Reopened" : now - Date.parse(f.first_seen) < 86400000 ? "· New" : ""}
+                          </td>
+                        </tr>
+                      );
+                    })}
+              </tbody>
+            </table>
+          </div>
         )}
-      </DialogContent>
-    </Dialog>
+        <Pager data={list.data} page={Number(params.get("page") || 1)} setPage={(p) => set({ page: String(p) })} />
+      </section>
+      <Detail id={id} scope={scope.toString()} close={() => set({ id: "" })} />
+    </div>
   );
 }
-
-export default function VulnerabilitiesPage() {
-  const [band, setBand] = useState("");
-  const { data: findings, isLoading } = useMockFindingsQuery(band || undefined);
-  const [selected, setSelected] = useState<MockFinding | null>(null);
-
-  const columns: DataTableColumn<MockFinding>[] = [
-    { key: "title", header: "Finding", render: (f) => <div><p className="font-medium">{f.title}</p><p className="text-xs text-muted-foreground">{f.cve ?? "No CVE"} · {f.tenant_name}</p></div> },
-    { key: "asset", header: "Asset", render: (f) => <span className="font-mono text-xs">{f.asset.name}</span> },
-    { key: "risk", header: "Risk", render: (f) => <RiskBadge score={f.risk_score} band={f.deadline_band} /> },
-    { key: "kev", header: "KEV", render: (f) => f.kev ? <ColorBadge tone="red">Yes</ColorBadge> : <span className="text-muted-foreground">—</span> },
-    { key: "due", header: "Deadline", render: (f) => <DeadlineBadge band={f.deadline_band} dueAt={f.due_at} /> },
-    { key: "status", header: "Status", render: (f) => <span className="text-sm text-muted-foreground">{f.status_label}</span> },
-  ];
-
+export default function PageView() {
   return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-xl">Vulnerabilities</h1>
-        <p className="text-sm text-muted-foreground">Ranked by risk, highest first — never re-ranked client-side.</p>
-      </div>
-
-      <Select value={band || "all"} onValueChange={(v) => setBand(v === "all" ? "" : v)}>
-        <SelectTrigger size="sm" className="w-44" aria-label="Filter by band"><SelectValue /></SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all">All bands</SelectItem>
-          {(["critical", "high", "medium", "low"] as const).map((b) => (
-            <SelectItem key={b} value={b} className="capitalize">{b}</SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-
-      <DataTable
-        columns={columns}
-        rows={findings}
-        rowKey={(f) => f.id}
-        loading={isLoading}
-        onRowClick={setSelected}
-        hasFilters={Boolean(band)}
-        onClearFilters={() => setBand("")}
-        emptyIcon={ShieldAlert}
-        emptyTitle="No findings in this band"
-      />
-
-      <ScoreDrawer finding={selected} onClose={() => setSelected(null)} />
-    </div>
+    <Suspense>
+      <ExposurePage />
+    </Suspense>
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import {ReviewContent} from "@/components/ai/review-content";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -110,6 +111,7 @@ export default function CustomerAdviceViewPage() {
       {/* The analyst's guidance is the entire point of this screen, so it
           leads and carries the most visual weight. */}
       <Section title="What we need you to do" emphasis>
+        {caseData.ires_ai_guidance && <section className="mb-4"><h3>iRES AI review</h3><ReviewContent review={caseData.ires_ai_guidance}/></section>}
         {resolved && guidance ? (
           <div className="flex flex-col gap-4">
             <p className="text-base leading-relaxed whitespace-pre-wrap">{guidance}</p>

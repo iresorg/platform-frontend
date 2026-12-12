@@ -10,7 +10,7 @@ import {
   History,
   LayoutDashboard,
   ListChecks,
-  Menu,
+  Menu, Sparkles,
   MonitorCheck,
   ShieldCheck,
   Users,
@@ -34,6 +34,7 @@ import { cn } from "cn";
 const NAV_LINKS = [
   { href: "/portal", label: "Overview", icon: LayoutDashboard, match: (p: string) => p === "/portal" },
   { href: "/portal/incidents", label: "Incidents", icon: History, match: (p: string) => p.startsWith("/portal/incidents") },
+  { href: "/portal/ai", label: "iRES AI", icon: Sparkles, match: (p: string) => p === "/portal/ai" },
   { href: "/portal/devices", label: "Devices", icon: MonitorCheck, match: (p: string) => p.startsWith("/portal/devices") && p !== "/portal/devices/add" },
   { href: "/portal/devices/add", label: "Add devices", icon: MonitorCheck, permission: "portal.devices.enrol", match: (p: string) => p === "/portal/devices/add" },
   { href: "/portal/vulnerabilities", label: "Vulnerabilities", icon: ShieldCheck, match: (p: string) => p.startsWith("/portal/vulnerabilities") },

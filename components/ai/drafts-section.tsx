@@ -1,5 +1,8 @@
 "use client";
 
+import { ReviewContent } from "./review-content";
+import { field } from "./report-center";
+import type { Action } from "@/lib/security";
 import { useState } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
@@ -25,11 +28,19 @@ import { AI_TEXT_MAX, type AnalysisDraftDetail } from "@/lib/ai/types";
 import { cn } from "cn";
 
 const subjectHref = (d: { subject_type: string; subject_id: string }) =>
-  d.subject_type === "case" ? `/cases/${d.subject_id}` : `/alerts/${d.subject_id}`;
+  d.subject_type === "scan"
+    ? "/ai-review"
+    : d.subject_type === "finding"
+      ? "/vulnerabilities?id=" + d.subject_id
+      : d.subject_type === "case"
+        ? `/cases/${d.subject_id}`
+        : `/alerts/${d.subject_id}`;
 
 function CharCount({ text }: { text: string }) {
   return (
-    <span className={cn("text-xs tabular-nums", text.length > AI_TEXT_MAX ? "text-destructive" : "text-muted-foreground")}>
+    <span
+      className={cn("text-xs tabular-nums", text.length > AI_TEXT_MAX ? "text-destructive" : "text-muted-foreground")}
+    >
       {text.length.toLocaleString()} / {AI_TEXT_MAX.toLocaleString()}
     </span>
   );
@@ -44,21 +55,28 @@ function DraftReview({ draft, onDecided }: { draft: AnalysisDraftDetail; onDecid
   const canPublish = canAct("ai.publish");
   const isCase = draft.subject_type === "case";
   const [summary, setSummary] = useState(draft.summary);
-  const [guidance, setGuidance] = useState(draft.current_guidance || draft.summary);
+  const [guidance, setGuidance] = useState("");
+  const [title, setTitle] = useState("Security review");
+  const [severity, setSeverity] = useState("Untriaged");
+  const [actions, setActions] = useState<Action[]>([]);
+  const publication = { title, summary: guidance, severity_word: severity, actions };
+
   const [conflict, setConflict] = useState(false);
   const edit = useEditDraftMutation();
   const approve = useApproveDraftMutation();
   const deny = useDenyDraftMutation();
   const busy = edit.isPending || approve.isPending || deny.isPending;
   const summaryDirty = summary !== draft.summary;
-  const tooLong = summary.length > AI_TEXT_MAX || (isCase && guidance.length > AI_TEXT_MAX);
+  const tooLong = summary.length > AI_TEXT_MAX || guidance.length > AI_TEXT_MAX;
 
   function handle(err: unknown, fallback: string) {
     if (err instanceof ApiError && err.status === 409) {
       // Reload the draft for its latest text and revisions; their text stays.
       void queryClient.invalidateQueries({ queryKey: aiKeys.all });
       setConflict(true);
-      toast.error("This draft or the client's guidance changed since you opened it. Check the latest version, then try again.");
+      toast.error(
+        "This draft or the client's guidance changed since you opened it. Check the latest version, then try again.",
+      );
       return;
     }
     toast.error(err instanceof Error ? err.message : fallback);
@@ -80,8 +98,13 @@ function DraftReview({ draft, onDecided }: { draft: AnalysisDraftDetail; onDecid
       await approve.mutateAsync({
         id: draft.id,
         payload: isCase
-          ? { revision: draft.revision, guidance_revision: draft.guidance_revision ?? 0, customer_guidance: guidance }
-          : { revision: draft.revision },
+          ? {
+              publication,
+              revision: draft.revision,
+              guidance_revision: draft.guidance_revision ?? 0,
+              customer_guidance: guidance,
+            }
+          : { publication, revision: draft.revision },
       });
       toast.success(isCase ? "Approved. The client's portal case now shows this guidance." : "Approved.");
       onDecided();
@@ -117,7 +140,7 @@ function DraftReview({ draft, onDecided }: { draft: AnalysisDraftDetail; onDecid
             {conflict ? "Latest saved summary" : "What iRES AI wrote"}
           </p>
           <p className="rounded-md border border-border bg-muted/40 p-3 text-sm whitespace-pre-wrap">
-            {(conflict ? draft.summary : original ?? draft.summary) || "No text."}
+            {(conflict ? draft.summary : (original ?? draft.summary)) || "No text."}
           </p>
         </div>
         <div className="flex flex-col gap-1.5">
@@ -133,25 +156,103 @@ function DraftReview({ draft, onDecided }: { draft: AnalysisDraftDetail; onDecid
             onChange={(e) => setSummary(e.target.value)}
           />
           {canEdit && (
-            <Button size="sm" variant="outline" className="w-fit" disabled={!summaryDirty || busy || summary.length > AI_TEXT_MAX} onClick={() => void save()}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-fit"
+              disabled={!summaryDirty || busy || summary.length > AI_TEXT_MAX}
+              onClick={() => void save()}
+            >
               {edit.isPending ? "Saving..." : "Save summary"}
             </Button>
           )}
         </div>
       </div>
 
-      {isCase && (
-        <TenantVisibleMark label="Approving replaces the guidance on the client's portal case">
-          <div className="flex flex-col gap-1.5">
-            <p className="text-xs text-muted-foreground">
-              Current guidance: {draft.current_guidance ? <span className="whitespace-pre-wrap text-foreground">{draft.current_guidance}</span> : "none yet"}
-            </p>
-            <div className="flex items-center justify-between">
-              <Label htmlFor="draft-guidance">New guidance for the client</Label>
-              <CharCount text={guidance} />
+      {draft.subject_type === "scan" && (
+        <details>
+          <summary>Assessment findings</summary>
+          <pre className="mt-2 max-h-72 overflow-auto rounded bg-muted p-3 text-xs whitespace-pre-wrap">
+            {JSON.stringify(draft.original_draft?.findings, null, 2)}
+          </pre>
+        </details>
+      )}
+      {canPublish && (
+        <TenantVisibleMark label="Approval publishes the preview to the client">
+          <div className="grid gap-3">
+            <input
+              className={field}
+              aria-label="Review title"
+              maxLength={160}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+            <select
+              className={field}
+              aria-label="Severity"
+              value={severity}
+              onChange={(e) => setSeverity(e.target.value)}
+            >
+              {["Untriaged", "Low", "Medium", "High", "Critical"].map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+            <div className="flex flex-col gap-1.5">
+              <p className="text-xs text-muted-foreground">
+                Current guidance:{" "}
+                {draft.current_guidance ? (
+                  <span className="whitespace-pre-wrap text-foreground">{draft.current_guidance}</span>
+                ) : (
+                  "none yet"
+                )}
+              </p>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="draft-guidance">New guidance for the client</Label>
+                <CharCount text={guidance} />
+              </div>
+              <Textarea
+                id="draft-guidance"
+                rows={5}
+                value={guidance}
+                readOnly={!canPublish}
+                onChange={(e) => setGuidance(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">The client will need to acknowledge it again.</p>
             </div>
-            <Textarea id="draft-guidance" rows={5} value={guidance} readOnly={!canPublish} onChange={(e) => setGuidance(e.target.value)} />
-            <p className="text-xs text-muted-foreground">The client will need to acknowledge it again.</p>
+            {actions.map((a, i) => (
+              <div key={i} className="flex flex-wrap gap-2">
+                {(["text", "device", "deadline"] as const).map((k) => (
+                  <input
+                    key={k}
+                    className={field}
+                    aria-label={k}
+                    placeholder={k === "text" ? "Action" : k}
+                    type={k === "deadline" ? "date" : "text"}
+                    value={a[k] || ""}
+                    onChange={(e) =>
+                      setActions(
+                        actions.map((item, n) =>
+                          n === i ? { ...item, [k]: e.target.value || (k === "deadline" ? null : "") } : item,
+                        ),
+                      )
+                    }
+                  />
+                ))}
+                <Button variant="ghost" onClick={() => setActions(actions.filter((_, n) => n !== i))}>
+                  Remove
+                </Button>
+              </div>
+            ))}
+            <Button
+              className="w-fit"
+              variant="outline"
+              onClick={() => setActions([...actions, { text: "", device: "", deadline: null }])}
+            >
+              Add action
+            </Button>
+            <div className="rounded-xl border bg-card p-4">
+              <ReviewContent review={publication} incident={isCase ? draft.subject_id : null} />
+            </div>
           </div>
         </TenantVisibleMark>
       )}
@@ -159,24 +260,43 @@ function DraftReview({ draft, onDecided }: { draft: AnalysisDraftDetail; onDecid
       {(canPublish || canEdit) && (
         <div className="flex flex-wrap items-center gap-2">
           {canPublish && (
-            <Button disabled={busy || summaryDirty || tooLong || (isCase && !guidance.trim())} onClick={() => void approveDraft()}>
+            <Button
+              disabled={
+                busy ||
+                summaryDirty ||
+                tooLong ||
+                !guidance.trim() ||
+                !title.trim() ||
+                actions.some((a) => !a.text.trim())
+              }
+              onClick={() => void approveDraft()}
+            >
               {approve.isPending ? "Approving..." : "Approve"}
             </Button>
           )}
           {canEdit && (
-            <Button variant="ghost" className="text-destructive hover:text-destructive" disabled={busy} onClick={() => void denyDraft()}>
+            <Button
+              variant="ghost"
+              className="text-destructive hover:text-destructive"
+              disabled={busy}
+              onClick={() => void denyDraft()}
+            >
               {deny.isPending ? "Denying..." : "Deny"}
             </Button>
           )}
           {summaryDirty && <span className="text-xs text-muted-foreground">Save the summary before approving.</span>}
         </div>
       )}
-      {!canPublish && !canEdit && <p className="text-sm text-muted-foreground">You can read drafts, but not review them.</p>}
+      {!canPublish && !canEdit && (
+        <p className="text-sm text-muted-foreground">You can read drafts, but not review them.</p>
+      )}
     </div>
   );
 }
 
 export function DraftsSection({ initialDraftId }: { initialDraftId?: string | null }) {
+  const canEdit = useCanAct()("ai.review");
+  const edit = useEditDraftMutation();
   const [page, setPage] = useState(1);
   const { data, isLoading, isError, error } = useDraftsQuery(page);
   const [selectedId, setSelectedId] = useState<string | null>(initialDraftId ?? null);
@@ -188,15 +308,34 @@ export function DraftsSection({ initialDraftId }: { initialDraftId?: string | nu
     <section className="flex flex-col gap-3" aria-labelledby="drafts-heading">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="drafts-heading" className="font-heading font-bold">
-          Drafts waiting for review {data ? <span className="text-sm font-normal text-muted-foreground">({data.count})</span> : null}
+          Drafts waiting for review{" "}
+          {data ? <span className="text-sm font-normal text-muted-foreground">({data.count})</span> : null}
         </h2>
         {data && (data.next || data.previous) && (
           <div className="flex items-center gap-1">
-            <Button size="icon-sm" variant="ghost" aria-label="Previous page" disabled={!data.previous} onClick={() => { setPage((p) => p - 1); setSelectedId(null); }}>
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label="Previous page"
+              disabled={!data.previous}
+              onClick={() => {
+                setPage((p) => p - 1);
+                setSelectedId(null);
+              }}
+            >
               <ChevronLeft aria-hidden="true" />
             </Button>
             <span className="text-xs text-muted-foreground">Page {page}</span>
-            <Button size="icon-sm" variant="ghost" aria-label="Next page" disabled={!data.next} onClick={() => { setPage((p) => p + 1); setSelectedId(null); }}>
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label="Next page"
+              disabled={!data.next}
+              onClick={() => {
+                setPage((p) => p + 1);
+                setSelectedId(null);
+              }}
+            >
               <ChevronRight aria-hidden="true" />
             </Button>
           </div>
@@ -226,7 +365,7 @@ export function DraftsSection({ initialDraftId }: { initialDraftId?: string | nu
                   aria-current={activeId === d.id ? "true" : undefined}
                   className={cn(
                     "w-full cursor-pointer rounded-lg border px-3 py-2 text-left text-sm transition-colors",
-                    activeId === d.id ? "border-ocean bg-tone-blue-bg/40" : "border-border bg-card hover:bg-muted"
+                    activeId === d.id ? "border-ocean bg-tone-blue-bg/40" : "border-border bg-card hover:bg-muted",
                   )}
                 >
                   <p className="line-clamp-2 font-medium">{d.summary || "No summary text"}</p>
@@ -254,8 +393,31 @@ export function DraftsSection({ initialDraftId }: { initialDraftId?: string | nu
                   <DraftReview key={detail.id} draft={detail} onDecided={() => setSelectedId(null)} />
                 ) : (
                   <p className="text-sm text-muted-foreground">
+                    {detail.status === "approved" && canEdit && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={edit.isPending}
+                        onClick={() =>
+                          edit.mutate(
+                            { id: detail.id, revision: detail.revision, summary: detail.summary },
+                            { onError: () => toast.error("Another review may already be active.") },
+                          )
+                        }
+                      >
+                        Create new version
+                      </Button>
+                    )}
                     This draft was {detail.status.replace("_", " ")}
-                    {detail.decided_at ? <> <RelativeTime iso={detail.decided_at} /></> : ""}.
+                    {detail.decided_at ? (
+                      <>
+                        {" "}
+                        <RelativeTime iso={detail.decided_at} />
+                      </>
+                    ) : (
+                      ""
+                    )}
+                    .
                   </p>
                 )}
               </>

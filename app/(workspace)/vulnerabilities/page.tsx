@@ -27,6 +27,18 @@ const options = {
   source: ["wazuh", "scan"],
   status: ["open", "fixed", "accepted", "agent_removed"],
 };
+const inventoryMessages = {
+  pending: "Waiting for the first inventory sync. Check that the inventory worker is running.",
+  running: "Refreshing device inventory. This page updates automatically.",
+  partial: "Some devices could not be refreshed. Totals may be incomplete.",
+  failed: "Inventory refresh failed. Check the worker logs for the last sync.",
+  access_denied:
+    "Inventory access was denied. Check the worker’s gateway and indexer credentials and read permissions.",
+  endpoint_error: "Device inventory could not be verified. Check the manager connection and endpoint sync.",
+  stale: "The inventory refresh is overdue. Check the worker and scheduler.",
+  complete: "",
+};
+
 function ExposurePage() {
   const query = useSearchParams();
   const router = useRouter();
@@ -43,6 +55,12 @@ function ExposurePage() {
   const list = useSecurity<Page<Finding | Group>>("findings/?" + params);
   const grouped = (params.get("view") || "finding") !== "finding";
   const data = summary.data;
+  const customer = params.get("customer_id");
+  const allClients = global && !customer;
+  const noInventory = data?.posture === null && !data.open && !data.fixed && !data.trend.length;
+  const message = data?.inventory_status && inventoryMessages[data.inventory_status];
+  const selectedName = data?.exposure_map.find((x) => x.tenant_id === customer)?.tenant__name;
+  const stale = data?.last_sync && now - Date.parse(data.last_sync) > 3600000;
   function set(changes: Record<string, string>) {
     const next = new URLSearchParams(query);
     if (!("id" in changes)) next.delete("page");
@@ -78,15 +96,18 @@ function ExposurePage() {
           <Button
             size="sm"
             variant="outline"
-            onClick={() => set({ tenant: global ? "" : "all", customer_id: "", branch: "", agent_id: "" })}
+            onClick={() => router.replace(global ? "/vulnerabilities" : "/vulnerabilities?tenant=all")}
           >
-            {global ? "Return to selected client" : "All tenants"}
+            {global ? "View " + (user.tenant_name || "selected client") : "All tenants"}
+          </Button>
+        )}
+        {global && customer && (
+          <Button variant="outline" size="sm" onClick={() => router.replace("/vulnerabilities?tenant=all")}>
+            All tenants
           </Button>
         )}
         <strong>
-          {global
-            ? data?.exposure_map.find((x) => x.tenant_id === params.get("customer_id"))?.tenant__name || "All tenants"
-            : user?.tenant_name}
+          {global ? (customer ? selectedName || "Selected inventory" : "All tenants") : user?.tenant_name}
         </strong>
         {["branch", "agent_id"].map((k) => (
           <select
@@ -118,55 +139,104 @@ function ExposurePage() {
         <p role="alert">Couldn’t load exposure for this scope.</p>
       ) : data ? (
         <>
-          <section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4 xl:grid-cols-8">
-            <div className="col-span-2 bg-card p-4">
-              <Posture value={data.posture} />
-            </div>
-            {tiles.map(([name, value, change]) => (
-              <button
-                key={name}
-                className="bg-card p-4 text-left hover:bg-muted"
-                onClick={() =>
-                  set({ status: "open", view: "finding", due: "", overdue: "", kev: "", fixed_since: "", ...change })
-                }
-              >
-                <span className="block text-xl font-semibold">{value}</span>
-                <span className="text-xs text-muted-foreground">{name}</span>
-              </button>
-            ))}
-          </section>
-          <Charts data={data} set={set} />
-          {global && (
-            <section className={card}>
-              <h2 className="mb-3 font-semibold">Exposure by client and branch</h2>
-              <div className="flex flex-wrap gap-1">
-                {data.exposure_map.map((r) => (
+          <div className="space-y-2 text-sm">
+            {allClients && (
+              <p className="text-muted-foreground">
+                Global totals exclude test clients, internal devices and unassigned devices.
+              </p>
+            )}
+            {data.last_sync && (
+              <p className="text-muted-foreground">
+                {data.synced_devices} synced {data.synced_devices === 1 ? "device" : "devices"} · Latest device sync{" "}
+                {new Date(data.last_sync).toLocaleString()}
+              </p>
+            )}
+            {(message || noInventory || stale) && (
+              <div role="status" className={card + " space-y-1"}>
+                {noInventory && <p className="font-semibold">No device inventory in this scope yet</p>}
+                {message ? <p>{message}</p> : stale ? <p>Device data is more than an hour old.</p> : null}
+                {noInventory && !message && (
+                  <p>Check the scope and device assignments. A successful sync is needed to confirm exposure.</p>
+                )}
+              </div>
+            )}
+            {!!data.separate_scopes?.length && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span>Separate inventories</span>
+                {data.separate_scopes.map((item) => (
+                  <Button
+                    key={item.tenant_id}
+                    size="sm"
+                    variant="outline"
+                    onClick={() => router.replace("/vulnerabilities?tenant=all&customer_id=" + item.tenant_id)}
+                  >
+                    {item.name} · {item.devices} {item.devices === 1 ? "device" : "devices"}
+                  </Button>
+                ))}
+              </div>
+            )}
+          </div>
+          {!noInventory && (
+            <>
+              <section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4 xl:grid-cols-8">
+                <div className="col-span-2 bg-card p-4">
+                  <Posture value={data.posture} />
+                </div>
+                {tiles.map(([name, value, change]) => (
                   <button
-                    className={
-                      "min-w-36 rounded p-3 text-left text-xs " +
-                      (r.urgent
-                        ? "bg-tone-red-bg text-tone-red-fg"
-                        : r.soon
-                          ? "bg-tone-amber-bg text-tone-amber-fg"
-                          : "bg-muted")
-                    }
-                    key={r.tenant_id + r.asset__agent_id}
-                    style={{ flexGrow: r.count }}
+                    key={name}
+                    className="bg-card p-4 text-left hover:bg-muted"
                     onClick={() =>
                       set({
-                        customer_id: r.tenant_id,
-                        branch: r.asset__branch || "",
-                        agent_id: r.asset__agent_id || "",
+                        status: "open",
+                        view: "finding",
+                        due: "",
+                        overdue: "",
+                        kev: "",
+                        fixed_since: "",
+                        ...change,
                       })
                     }
                   >
-                    {r.tenant__name} · {r.asset__branch}
-                    <br />
-                    {r.asset__hostname} · {r.count}
+                    <span className="block text-xl font-semibold">{value}</span>
+                    <span className="text-xs text-muted-foreground">{name}</span>
                   </button>
                 ))}
-              </div>
-            </section>
+              </section>
+              <Charts data={data} set={set} />
+              {allClients && data.exposure_map.length > 0 && (
+                <section className={card}>
+                  <h2 className="mb-3 font-semibold">Exposure by client and branch</h2>
+                  <div className="flex flex-wrap gap-1">
+                    {data.exposure_map.map((r) => (
+                      <button
+                        className={
+                          "min-w-36 rounded p-3 text-left text-xs " +
+                          (r.urgent
+                            ? "bg-tone-red-bg text-tone-red-fg"
+                            : r.soon
+                              ? "bg-tone-amber-bg text-tone-amber-fg"
+                              : "bg-muted")
+                        }
+                        key={r.tenant_id + r.asset__agent_id}
+                        style={{ flexGrow: r.count }}
+                        onClick={() =>
+                          set({
+                            customer_id: r.tenant_id,
+                            branch: r.asset__branch || "",
+                            agent_id: r.asset__agent_id || "",
+                          })
+                        }
+                      >
+                        {r.tenant__name} · {r.asset__branch}
+                        <br />
+                        {r.asset__hostname} · {r.count}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
           )}
         </>
       ) : (
@@ -227,7 +297,7 @@ function ExposurePage() {
         ) : list.isLoading ? (
           <p>Loading findings…</p>
         ) : !list.data?.count ? (
-          <p>No matching findings.</p>
+          <p>{noInventory ? "No findings are available for this scope yet." : "No matching findings."}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">

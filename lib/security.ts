@@ -60,6 +60,11 @@ export type Finding = Update & {
   evidence: { source: string; package: string; version: string; reference: string; status: string }[];
 };
 export type Exposure = {
+  synced_devices?: number;
+  last_sync?: string | null;
+  inventory_status?:
+    "pending" | "running" | "complete" | "partial" | "failed" | "access_denied" | "endpoint_error" | "stale";
+  separate_scopes?: { tenant_id: string; name: string; devices: number }[];
   posture: number | null;
   open: number;
   devices: number;

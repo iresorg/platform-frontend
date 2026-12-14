@@ -87,3 +87,11 @@ Hosted on Vercel (project `ires-system`), auto-deployed on push to `main` via th
 ## Keeping this README current
 
 This file is meant to track the app as it evolves — update the relevant section whenever routes, the auth model, the mock/real data split, or environment variables change.
+
+## iRES staff administration
+
+Platform admins use **Users & Audit → Staff roles** to inspect built-in permissions and create, edit, suspend, resume or delete custom roles. **Staff** handles invitations, resends, role assignments and client selection. **Client roles** stays scoped to the active tenant.
+
+Deploy [backend PR #7](https://github.com/iresorg/iRES-BE/pull/7), apply its migrations and run `bootstrap_rbac` to populate the role and permission lists before enabling this frontend. Configure the backend’s `IRES_PORTAL_BASE_URL` to serve this app’s `/accept-invite` page. Both client and staff invitations require POST lookup and acceptance. Staff invitation links are delivered by email only and expire after 72 hours.
+
+For a local check with Node 24, run `node --test tests/staff-roles.test.mjs`. Verify an admin can invite a staff member with a custom role and selected clients, resend the invite, and change the role after acceptance without changing clients. A non-admin should have no staff management tabs.

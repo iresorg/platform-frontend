@@ -7,7 +7,8 @@ export interface StaffUser {
   id: string;
   name: string;
   email: string;
-  tier: StaffTier;
+  tier: StaffTier | null;
+  role_id?: string | null;
   role: string;
   role_name: string;
   // e.g. "active" / "invited" / "disabled" — the spec leaves it a free string.
@@ -31,29 +32,35 @@ export interface InviteStaffPayload {
   email: string;
   first_name?: string;
   last_name?: string;
-  tier?: StaffTier;
+  role_id: string;
   password?: string;
-  // Tenant UUIDs or slugs.
   tenant_ids?: string[];
 }
 
-export interface InviteStaffResponse {
-  id: string;
-  email: string;
-  name: string;
-  tier: StaffTier;
-  role: string;
-  role_name: string;
-  status: string;
-  token?: string;
-  invite_url?: string;
-  expires_at?: string;
-  invited_date?: string;
-  assigned_tenants?: AssignedTenant[];
-}
+export type InviteStaffResponse = Omit<StaffUser, "is_active" | "created_at">;
 
 export interface UpdateStaffPayload {
-  tier?: StaffTier;
   is_active?: boolean;
+  role_id?: string;
   tenant_ids?: string[];
+}
+
+export interface StaffRole {
+  id: string;
+  name: string;
+  is_system: boolean;
+  is_suspended: boolean;
+  tier: StaffTier | null;
+  permissions: string[];
+  created_at: string;
+}
+
+export interface StaffPermission {
+  code: string;
+  name: string;
+}
+
+export interface StaffRolePayload {
+  name: string;
+  permission_codes: string[];
 }

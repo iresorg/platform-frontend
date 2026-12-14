@@ -114,7 +114,7 @@ function AcceptInviteForm() {
       // Open the portal of the organization that sent the invite, even if
       // the account belongs to more than one.
       const tenantId = data.active_tenant?.id;
-      if (tenantId && user.customer_id !== tenantId) {
+      if (!preview?.is_staff && tenantId && user.customer_id !== tenantId) {
         const switched = await switchTenant({ tenant_id: tenantId });
         storeRefreshToken(switched.refresh_token);
         user = await refreshSession(switched.access_token ?? data.access_token);
@@ -125,11 +125,21 @@ function AcceptInviteForm() {
     }
   }
 
+  const banner = preview?.is_staff ? {
+    eyebrow: "STAFF WORKSPACE",
+    headline: "Join iRES Security Operations",
+    description: "Set your password to access the staff workspace and your assigned clients.",
+  } : preview ? { eyebrow: EYEBROW, headline: HEADLINE, description: DESCRIPTION } : {
+    eyebrow: "iRES",
+    headline: "Your iRES invitation",
+    description: "Use the latest invitation email to finish setting up your account.",
+  };
+
   const effectiveState: LinkState = !token ? "expired" : linkState;
 
   if (effectiveState === "loading") {
     return (
-      <AuthSplitLayout eyebrow={EYEBROW} headline={HEADLINE} description={DESCRIPTION}>
+      <AuthSplitLayout {...banner}>
         <AuthHeading eyebrow="ONE MOMENT" title="Checking your invite..." subtitle="" />
       </AuthSplitLayout>
     );
@@ -137,7 +147,7 @@ function AcceptInviteForm() {
 
   if (effectiveState === "expired") {
     return (
-      <AuthSplitLayout eyebrow={EYEBROW} headline={HEADLINE} description={DESCRIPTION}>
+      <AuthSplitLayout {...banner}>
         <AuthHeading eyebrow="INVITE LINK" title="This link isn't valid" subtitle="" />
         <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
           This invite link has expired or was already used. Ask your iRES contact to send you a new link.
@@ -153,7 +163,7 @@ function AcceptInviteForm() {
 
   if (effectiveState === "error") {
     return (
-      <AuthSplitLayout eyebrow={EYEBROW} headline={HEADLINE} description={DESCRIPTION}>
+      <AuthSplitLayout {...banner}>
         <AuthHeading eyebrow="INVITE LINK" title="We couldn't check your invite" subtitle="" />
         <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
           Something went wrong on our side, or there were too many attempts. Wait a moment and try again.
@@ -174,11 +184,11 @@ function AcceptInviteForm() {
   }
 
   return (
-    <AuthSplitLayout eyebrow={EYEBROW} headline={HEADLINE} description={DESCRIPTION}>
+    <AuthSplitLayout {...banner}>
       <AuthHeading
         eyebrow="SET YOUR PASSWORD"
-        title={`Welcome, ${preview?.customer_name ?? ""}`}
-        subtitle="Choose a password to finish setting up your account."
+        title={preview?.is_staff ? "Set up your staff account" : `Welcome, ${preview?.customer_name ?? ""}`}
+        subtitle={preview?.is_staff && preview.role_name ? `You’ve been invited as ${preview.role_name}.` : "Choose a password to finish setting up your account."}
       />
 
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5" noValidate>

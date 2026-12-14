@@ -16,7 +16,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCan } from "@/hooks/use-can";
-import { useStaffQuery } from "@/lib/staff/queries";
+import { canReceiveEscalation } from "@/lib/staff/roles";
+import { useStaffQuery, useStaffRolesQuery } from "@/lib/staff/queries";
 import { Textarea } from "@/components/ui/textarea";
 import { useEscalateCaseMutation } from "@/lib/incidents/queries";
 
@@ -40,7 +41,8 @@ export function EscalateDialog({
   const can = useCan();
   const canListStaff = can("user.manage");
   const { data: staff } = useStaffQuery(open && canListStaff);
-  const seniors = staff?.filter((s) => s.is_active && s.tier !== "tier1" && s.id !== user?.id);
+  const roles = useStaffRolesQuery(open && canListStaff);
+  const seniors = roles.isSuccess ? staff?.filter((s) => s.id !== user?.id && canReceiveEscalation(s, roles.data)) : [];
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

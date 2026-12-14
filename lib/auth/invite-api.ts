@@ -1,8 +1,7 @@
-import { ApiError } from "@/lib/api-error";
 import { apiRequest } from "@/lib/http";
 import type { LoginData } from "@/lib/auth/real-types";
 
-// /auth/invite/* — the public client-invite flow (backend "tenant
+// /auth/invite/* — the public client and staff invite flow (backend "tenant
 // invitation" handoff). Lookup and accept work before sign-in. Not to be
 // confused with /invite/:token (lib/tenants), an authenticated
 // tenant-membership join with no password step.
@@ -13,6 +12,8 @@ import type { LoginData } from "@/lib/auth/real-types";
 export interface InvitePreview {
   email: string;
   customer_name: string;
+  is_staff?: boolean;
+  role_name?: string;
 }
 
 export interface AcceptInvitePayload {
@@ -24,23 +25,11 @@ function unwrapData<T>(res: T | { data: T }): T {
   return res && typeof res === "object" && "data" in res ? (res as { data: T }).data : (res as T);
 }
 
-// POST /auth/invite/lookup/. Throws ApiError 410 when the link is used or
-// expired. Until lookup is deployed everywhere (staging answered 405 on
-// 8 Dec 2026), a 404/405 falls back to the older GET /auth/invite/{token},
-// which puts the token in the URL — drop the fallback once lookup is live.
 export async function getInvitePreview(token: string): Promise<InvitePreview> {
-  try {
-    const res = await apiRequest<InvitePreview | { data: InvitePreview }>("/api/v1/auth/invite/lookup/", {
-      method: "POST",
-      body: JSON.stringify({ token }),
-    });
-    return unwrapData(res);
-  } catch (err) {
-    if (!(err instanceof ApiError) || (err.status !== 404 && err.status !== 405)) throw err;
-  }
-  const res = await apiRequest<InvitePreview | { data: InvitePreview }>(
-    `/api/v1/auth/invite/${encodeURIComponent(token)}`
-  );
+  const res = await apiRequest<InvitePreview | { data: InvitePreview }>("/api/v1/auth/invite/lookup/", {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
   return unwrapData(res);
 }
 

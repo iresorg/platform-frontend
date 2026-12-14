@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Building2, MoreHorizontal, UserCheck, UserX } from "lucide-react";
+import { Building2, Mail, MoreHorizontal, Shield, UserCheck, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/auth/auth-provider";
-import { InviteStaffDialog, TIER_LABELS } from "@/components/team/invite-staff-dialog";
+import { StaffAccessDialog } from "@/components/team/staff-access-dialog";
+import { InviteStaffDialog } from "@/components/team/invite-staff-dialog";
 import { ManageClientsDialog } from "@/components/team/manage-clients-dialog";
 import { Button } from "@/components/ui/button";
 import { ColorBadge } from "@/components/ui/color-badge";
@@ -20,7 +21,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -33,8 +33,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useDisableStaffMutation, useStaffQuery, useUpdateStaffMutation } from "@/lib/staff/queries";
-import type { StaffTier, StaffUser } from "@/lib/staff/types";
+import { useDisableStaffMutation, useStaffQuery, useStaffRolesQuery, useUpdateStaffMutation } from "@/lib/staff/queries";
+import { assignedRole, canResendInvite } from "@/lib/staff/roles";
+import { customerTenants } from "@/lib/tenants/queries";
+import type { StaffUser } from "@/lib/staff/types";
 
 const HEAD = "bg-muted/50 text-xs font-bold tracking-wide text-muted-foreground uppercase";
 
@@ -76,7 +78,7 @@ function DisableStaffDialog({ member, onOpenChange }: { member: StaffUser | null
   );
 }
 
-// Platform-wide staff list (tier1/tier2/admin), independent of any tenant.
+// Platform-wide staff list, independent of any tenant.
 export function StaffPanel() {
   const { user } = useAuth();
   const { data: staff, isLoading, isError, error } = useStaffQuery();
@@ -84,14 +86,9 @@ export function StaffPanel() {
   const [disableTarget, setDisableTarget] = useState<StaffUser | null>(null);
   const [clientsTarget, setClientsTarget] = useState<StaffUser | null>(null);
 
-  async function changeTier(member: StaffUser, tier: StaffTier) {
-    try {
-      await update.mutateAsync({ userId: member.id, payload: { tier } });
-      toast.success(`${member.name || member.email} is now ${TIER_LABELS[tier]}.`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't change the tier.");
-    }
-  }
+  const roleQuery = useStaffRolesQuery();
+  const roles = roleQuery.isSuccess ? roleQuery.data : [];
+  const [accessTarget, setAccessTarget] = useState<StaffUser | null>(null);
 
   async function enable(member: StaffUser) {
     try {
@@ -104,8 +101,16 @@ export function StaffPanel() {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex justify-end">
-        <InviteStaffDialog />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-sm text-muted-foreground">
+          {roleQuery.isError ? (
+            <p role="alert" className="text-destructive">
+              Staff roles unavailable. <button className="underline" onClick={() => void roleQuery.refetch()}>Retry</button>
+            </p>
+          ) : roleQuery.isLoading ? "Loading staff roles…" : !roles.some((r) => !r.is_suspended) ?
+            "No active staff roles. Check Staff roles before inviting staff." : "Manage iRES staff and their assigned clients."}
+        </div>
+        <InviteStaffDialog roles={roles} />
       </div>
       <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
         <div className="overflow-x-auto">
@@ -113,7 +118,7 @@ export function StaffPanel() {
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className={HEAD}>Staff member</TableHead>
-                <TableHead className={HEAD}>Tier</TableHead>
+                <TableHead className={HEAD}>Staff role</TableHead>
                 <TableHead className={HEAD}>Clients</TableHead>
                 <TableHead className={HEAD}>Status</TableHead>
                 <TableHead className={HEAD}>Added</TableHead>
@@ -145,6 +150,8 @@ export function StaffPanel() {
               {staff?.map((member) => {
                 const isYou = member.id === user?.id;
                 const status = member.status.toLowerCase();
+                const role = assignedRole(member, roles);
+                const clients = customerTenants(member.assigned_tenants ?? []);
                 return (
                   <TableRow key={member.id}>
                     <TableCell>
@@ -154,10 +161,13 @@ export function StaffPanel() {
                       </p>
                       <p className="text-xs text-muted-foreground">{member.email}</p>
                     </TableCell>
-                    <TableCell className="text-sm">{TIER_LABELS[member.tier] ?? member.role_name}</TableCell>
+                    <TableCell className="max-w-64 text-sm whitespace-normal break-words">
+                      {role?.name ?? member.role_name}
+                      {role?.is_suspended && <ColorBadge tone="amber" className="ml-2">Role suspended</ColorBadge>}
+                    </TableCell>
                     <TableCell className="max-w-56 min-w-40 text-sm whitespace-normal break-words text-muted-foreground">
-                      {member.assigned_tenants?.length
-                        ? member.assigned_tenants.map((t) => t.name).join(", ")
+                      {clients.length
+                        ? clients.map((t) => t.name).join(", ")
                         : "None"}
                     </TableCell>
                     <TableCell>
@@ -180,20 +190,17 @@ export function StaffPanel() {
                               <Building2 aria-hidden="true" />
                               Manage clients
                             </DropdownMenuItem>
-                            {/* Your own tier and access stay with another admin. */}
                             {!isYou && (
                               <>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuLabel className="text-xs text-muted-foreground">Change tier</DropdownMenuLabel>
-                                {(Object.keys(TIER_LABELS) as StaffTier[]).map((tier) => (
-                                  <DropdownMenuItem
-                                    key={tier}
-                                    disabled={tier === member.tier || update.isPending}
-                                    onSelect={() => void changeTier(member, tier)}
-                                  >
-                                    {TIER_LABELS[tier]}
+                                {status === "invited" ? (
+                                  <DropdownMenuItem disabled={!canResendInvite(member, role)} onSelect={() => setAccessTarget(member)}>
+                                    <Mail aria-hidden="true" />Resend invitation
                                   </DropdownMenuItem>
-                                ))}
+                                ) : (
+                                  <DropdownMenuItem disabled={!member.is_active || !roles.some((r) => !r.is_suspended && r.id !== role?.id)} onSelect={() => setAccessTarget(member)}>
+                                    <Shield aria-hidden="true" />Change role
+                                  </DropdownMenuItem>
+                                )}
                                 <DropdownMenuSeparator />
                               </>
                             )}
@@ -218,6 +225,7 @@ export function StaffPanel() {
           </Table>
         </div>
       </div>
+      {accessTarget && <StaffAccessDialog member={accessTarget} roles={roles} onClose={() => setAccessTarget(null)} />}
       <ManageClientsDialog member={clientsTarget} onOpenChange={(o) => !o && setClientsTarget(null)} />
       <DisableStaffDialog member={disableTarget} onOpenChange={(o) => !o && setDisableTarget(null)} />
     </div>

@@ -7,6 +7,7 @@ import { ScrollText } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { MembersPanel } from "@/components/team/members-panel";
 import { RolesPanel } from "@/components/team/roles-panel";
+import { StaffRolesPanel } from "@/components/team/staff-roles-panel";
 import { StaffPanel } from "@/components/team/staff-panel";
 import { DataTable, type DataTableColumn } from "@/components/shared/data-table";
 import { RelativeTime } from "@/components/shared/relative-time";
@@ -15,7 +16,7 @@ import { useAuditLogsQuery } from "@/lib/audit/queries";
 import type { AuditLogEntry } from "@/lib/audit/types";
 import { cn } from "cn";
 
-type Tab = "users" | "roles" | "staff" | "audit";
+type Tab = "users" | "roles" | "staff" | "staff-roles" | "audit";
 
 function AuditTab() {
   const { data: logs, isLoading, error } = useAuditLogsQuery();
@@ -52,8 +53,9 @@ export default function AdminUsersPage() {
 
   const tabs: { id: Tab; label: string; show: boolean }[] = [
     { id: "users", label: "Users", show: can("user.manage") && Boolean(tenantId) },
-    { id: "roles", label: "Roles", show: can("user.manage") && Boolean(tenantId) },
+    { id: "roles", label: "Client roles", show: can("user.manage") && Boolean(tenantId) },
     { id: "staff", label: "Staff", show: can("user.manage") },
+    { id: "staff-roles", label: "Staff roles", show: can("user.manage") },
     { id: "audit", label: "Audit", show: can("audit.read") },
   ];
   const visible = tabs.filter((t) => t.show);
@@ -69,7 +71,7 @@ export default function AdminUsersPage() {
       </div>
 
       {visible.length > 1 && (
-        <div role="tablist" aria-label="Sections" className="inline-flex w-fit rounded-lg border border-border bg-muted/50 p-0.5">
+        <div role="tablist" aria-label="Sections" className="inline-flex w-fit max-w-full flex-wrap rounded-lg border border-border bg-muted/50 p-0.5">
           {visible.map((t) => (
             <button
               key={t.id}
@@ -91,6 +93,7 @@ export default function AdminUsersPage() {
       {tab === "users" && can("user.manage") && tenantId && <MembersPanel tenantId={tenantId} />}
       {tab === "roles" && can("user.manage") && tenantId && <RolesPanel tenantId={tenantId} />}
       {tab === "staff" && can("user.manage") && <StaffPanel />}
+      {tab === "staff-roles" && can("user.manage") && <StaffRolesPanel />}
       {tab === "audit" && can("audit.read") && <AuditTab />}
     </div>
     </RequirePermission>
